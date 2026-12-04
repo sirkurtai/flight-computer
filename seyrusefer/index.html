@@ -94,7 +94,7 @@ input:disabled,select:disabled{opacity:.45}
       <select id="airportRole">
         <option value="dep">Kalkış</option>
         <option value="arr">Varış</option>
-        <option value="alt">Alternatif</option>
+        <option value="alt">Emercensi</option>
       </select>
       <input id="airportSearch" type="text" placeholder="ICAO kodu, şehir veya meydan adı" autocomplete="off" disabled aria-label="Meydan ara">
     </div>
@@ -189,7 +189,7 @@ const KIND = {
   dep: {label:'Kalkış pisti', color:'#22c55e', def:'Kalkış pisti'},
   cp:  {label:'Check point',  color:'#3b82f6', def:'CP'},
   arr: {label:'Varış',        color:'#ef4444', def:'Varış'},
-  alt: {label:'Acil meydan',  color:'#fca5a5', def:'Acil meydan'}
+  alt: {label:'Emercensi meydan', color:'#fca5a5', def:'Emercensi meydan'}
 };
 const MODE_ORDER = ['dep','cp','arr','alt'];
 const STORE_KEY = 'seyrusefer-v2';
@@ -666,7 +666,7 @@ function place(lat,lon){
   commit(()=>{
     let name;
     if(k==='cp') name='CP'+(state.cps.length+1);
-    else if(k==='alt') name='Acil meydan '+(state.alts.length+1);
+    else if(k==='alt') name='Emercensi '+(state.alts.length+1);
     else name=KIND[k].def;
     const pt={id:rid(), kind:k, name, lat, lon};
     if(k==='cp') state.cps.push(pt);
