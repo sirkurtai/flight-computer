@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · E6B (Stage 9)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family:-apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:12px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  h2 { font-size:14px; color:var(--orange); margin:18px 0 6px; letter-spacing:.4px; }
+  label { display:block; font-size:12px; color:var(--dim); margin-top:8px; }
+  input { background:#111; color:var(--white); border:1px solid #333; border-radius:8px; padding:8px; font-size:16px; width:100%; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .out { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+  .tile { border:1px solid var(--orange); border-radius:6px; padding:6px; }
+  .tile h4 { margin:0; font-size:10px; color:var(--orange); font-weight:600; letter-spacing:.4px; }
+  .tile .v { font-size:20px; font-weight:700; }
+  .tile .s { font-size:10px; color:var(--dim); }
+  .note { font-size:11px; color:var(--dim); margin-top:6px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>E6B · Stage 9</h1>
+
+  <h2>RÜZGÂR ÜÇGENİ</h2>
+  <div class="row">
+    <div><label for="crs">Rota (CRS, °)</label><input id="crs" inputmode="decimal" value="90"></div>
+    <div><label for="tas">TAS (kt)</label><input id="tas" inputmode="decimal" value="100"></div>
+    <div><label for="wd">Rüzgâr yönü (°, nereden)</label><input id="wd" inputmode="decimal" value="0"></div>
+    <div><label for="ws">Rüzgâr hızı (kt)</label><input id="ws" inputmode="decimal" value="0"></div>
+  </div>
+  <div class="out">
+    <div class="tile"><h4>BAŞ (HDG, °)</h4><div class="v" id="hdg">—</div></div>
+    <div class="tile"><h4>WCA (°)</h4><div class="v" id="wca">—</div></div>
+    <div class="tile"><h4>GS (kt)</h4><div class="v" id="gs">—</div></div>
+    <div class="tile"><h4>BAŞ RÜZGÂRI (kt)</h4><div class="v" id="hw">—</div><div class="s" id="hw-s">negatif = arka</div></div>
+    <div class="tile"><h4>YAN RÜZGÂR (kt)</h4><div class="v" id="cw">—</div><div class="s" id="cw-s">+ sağdan</div></div>
+  </div>
+
+  <h2>YOĞUNLUK İRTİFASI VE TAS</h2>
+  <div class="row">
+    <div><label for="pa">Basınç irtifası (ft)</label><input id="pa" inputmode="decimal" value="0"></div>
+    <div><label for="oat">Dış sıcaklık (°C)</label><input id="oat" inputmode="decimal" value="15"></div>
+    <div><label for="ias">IAS (kt)</label><input id="ias" inputmode="decimal" value="100"></div>
+  </div>
+  <div class="out">
+    <div class="tile"><h4>YOĞUNLUK İRT. (ft)</h4><div class="v" id="da">—</div></div>
+    <div class="tile"><h4>TAS (kt)</h4><div class="v" id="tas2">—</div></div>
+  </div>
+
+  <h2>BİRİM DÖNÜŞÜMLERİ</h2>
+  <div class="row">
+    <div><label for="cv-kt">Knot (kt)</label><input id="cv-kt" inputmode="decimal" value="100"></div>
+    <div><label for="cv-ft">Fit (ft)</label><input id="cv-ft" inputmode="decimal" value="1000"></div>
+  </div>
+  <div class="out">
+    <div class="tile"><h4>KM/SAAT</h4><div class="v" id="c-kmh">—</div></div>
+    <div class="tile"><h4>MPH</h4><div class="v" id="c-mph">—</div></div>
+    <div class="tile"><h4>METRE</h4><div class="v" id="c-m">—</div></div>
+  </div>
+
+  <p class="note">Hesaplar tahminidir; uçuş öncesi resmi kaynaklarla doğrulayın. Basit TAS: sıkıştırılabilirlik düzeltmesi yok.</p>
+</main>
+
+<script src="src/e6b.js"></script>
+<script>
+(function () {
+  function num(id) {
+    var v = parseFloat(document.getElementById(id).value.replace(',', '.'));
+    return isFinite(v) ? v : null;
+  }
+  function set(id, t) { document.getElementById(id).textContent = t; }
+  function f(v, d) {
+    if (v == null) return '—';
+    var s = v.toFixed(d);
+    return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s;
+  }
+
+  function update() {
+    var w = FCE6B.windTriangle(num('crs'), num('tas'), num('wd'), num('ws'));
+    if (w) {
+      set('hdg', f(w.heading, 0));
+      set('wca', (w.wca >= 0 ? '+' : '') + f(w.wca, 1));
+      set('gs', f(w.gs, 0));
+      set('hw', f(w.headwind, 0));
+      set('cw', f(w.crosswind, 0));
+    } else {
+      ['hdg', 'wca', 'gs', 'hw', 'cw'].forEach(function (id) { set(id, '—'); });
+    }
+    var da = FCE6B.densityAltitudeFt(num('pa'), num('oat'));
+    set('da', da == null ? '—' : Math.round(da).toString());
+    var tas = FCE6B.trueAirspeed(num('ias'), num('pa'), num('oat'));
+    set('tas2', tas == null ? '—' : Math.round(tas).toString());
+
+    var kt = num('cv-kt'), ft = num('cv-ft');
+    set('c-kmh', kt == null ? '—' : f(FCE6B.conv.ktToKmh(kt), 1));
+    set('c-mph', kt == null ? '—' : f(FCE6B.conv.ktToMph(kt), 1));
+    set('c-m', ft == null ? '—' : f(FCE6B.conv.ftToM(ft), 0));
+  }
+
+  document.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', update); });
+  update();
+})();
+</script>
+</body>
+</html>
