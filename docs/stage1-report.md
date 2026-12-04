@@ -25,10 +25,17 @@ Kestirme denemeleri (üçüncü taraf uygulamalar, Kısayollar, Sağlık veriler
 
 | Deneme | Kaynak | Sonuç | Doğrulandı mı |
 |--------|--------|-------|---------------|
-| Henüz deneme yapılmadı | — | — | — |
+| Kestirmeler: "Şu anki konumu al" → "Konum girişinden Rakım bilgisini al" (ilk kısayol boş döndü, yeni kısayolda değer geldi) | iPhone Kestirmeler (yerleşik eylemler), iOS 18.7 | 70,5877666161 (birim metre varsayıldı). Bu değer GPS konumundan geliyor, barometreden değil. | Hayır. Bilinen bir yükseklikle karşılaştırılmadı ve birim henüz doğrulanmadı. |
+| Kestirmeler eylem araması: "göster" ve "sonucu göster" | iPhone Kestirmeler eylem listesi | "Sonucu Göster" çıkmadı. "basınç" ve "yükseklik" aramaları henüz yapılmadı. | Hayır. Barometre için eylem henüz bulunmadı. |
+| Actions uygulaması (Sindre Sorhus, ücretsiz): "Get Barometric Pressure" ve "Get Elevation" | Actions uygulaması, geliştiricinin açıklamasına göre basıncı cihazın kendi barometresinden alıyor (iOS'a özel) | Basınç: 102,116 kPa. Yükseklik: 64,753 m. Yükseklik eyleminin hangi veriyi kullandığı açıklanmıyor. | Kısmen. Kaynak geliştiricinin açıklamasına dayanıyor, ama değer henüz bir istasyon verisiyle karşılaştırılmadı. Bu yüzden doğrulandı sayılmaz. |
 
 ## Sonuç
 
 Stage 1 kapsamında kullanılabilir olduğu doğrulanan sensörler: Pusula ve eğim (DeviceOrientation), İvmeölçer ve jiroskop (DeviceMotion), GPS konumu (Geolocation).
 
-Kullanılamayan veya eksik olanlar: Barometre (PressureSensor) web'den erişilemiyor. GPS irtifası bu tanılama dosyasında görünmüyor. Barometrik irtifa için kestirme denemeleri henüz yapılmadı.
+Kullanılamayan veya eksik olanlar: Barometre (PressureSensor) web'den erişilemiyor. GPS irtifası bu tanılama dosyasında görünmüyor.
+
+Kestirme yoluyla elde edilen değerler (kullanıcı kabul etti, bağımsız doğrulama yapılmadı):
+- Basınç: 102,116 kPa (Actions uygulaması, "Get Barometric Pressure"). Kaynağın cihaz barometresi olduğu geliştiricinin açıklamasına dayanıyor. Bölgesel bir istasyon verisiyle karşılaştırılmadı, istasyon basıncı mı deniz seviyesi basıncı mı olduğu bilinmiyor.
+- Yükseklik: 64,753 m (Actions uygulaması, "Get Elevation"). Kaynağı belirsiz, bilinen bir değerle karşılaştırılmadı.
+- Konum rakımı: 70,59 m (Kestirmeler, "Konum girişinden Rakım bilgisini al"). GPS kaynaklı, birim varsayıldı.
