@@ -110,14 +110,14 @@ input:disabled,select:disabled{opacity:.45}
       <button class="btn small" id="zoomOut" aria-label="Uzaklaştır">−</button>
       <button class="btn small" id="zoomIn" aria-label="Yakınlaştır">+</button>
       <button class="btn small" id="satBtn" aria-pressed="true">Uydu: açık</button>
-      <button class="btn small" id="altBtn" aria-pressed="false">Tüm acil meydanlar: gizli</button>
+      <button class="btn small" id="altBtn" aria-pressed="false">Tüm emercensi meydanlar: gizli</button>
     </div>
     <div class="field">
       <label for="center">Merkez (enlem, boylam)</label>
       <input type="text" id="center" inputmode="decimal" autocomplete="off">
       <button class="btn small" id="goto">Git</button>
     </div>
-    <p class="note">Bir tür seçip haritaya dokunun. Acil meydanı birden fazla ekleyebilirsiniz. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
+    <p class="note">Bir tür seçip haritaya dokunun. Emercensi meydanı birden fazla ekleyebilirsiniz. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
     <p class="note warn" id="satMsg"></p>
   </details>
 
@@ -176,7 +176,7 @@ input:disabled,select:disabled{opacity:.45}
       <div><div class="k">Toplam (km)</div><div class="v" id="tKm">—</div></div>
       <div><div class="k">Tahmini süre</div><div class="v" id="tEte">—</div></div>
       <div><div class="k">Planlanan hız (kt)</div><input type="number" id="speed" min="10" max="600" step="5" style="width:110px"></div>
-      <div class="wide"><div class="k">Acil meydanlar (varıştan)</div><div id="altInfo"></div></div>
+      <div class="wide"><div class="k">Emercensi meydanlar (varıştan)</div><div id="altInfo"></div></div>
     </div>
   </details>
 </div>
@@ -823,8 +823,8 @@ function updateSimUI(){
   }
   const near=nearestAlt();
   $('simNear').textContent = near
-    ? 'En yakın acil meydan: '+near.name+'  ·  '+pad3(brg(sim,near))+'°  ·  '+distNm(sim,near).toFixed(1)+' nm'
-    : (state.alts.length ? '' : 'Acil meydan işaretlenmedi');
+    ? 'En yakın emercensi meydan: '+near.name+'  ·  '+pad3(brg(sim,near))+'°  ·  '+distNm(sim,near).toFixed(1)+' nm'
+    : (state.alts.length ? '' : 'Emercensi meydan işaretlenmedi');
 }
 
 /* ---------- Arayüz ---------- */
@@ -915,7 +915,7 @@ function updateSummary(){
   const box=$('altInfo');
   box.textContent='';
   if(!state.alts.length){
-    box.textContent='Acil meydan işaretlenmedi';
+    box.textContent='Emercensi meydan işaretlenmedi';
     return;
   }
   state.alts.forEach(a=>{
@@ -1062,7 +1062,7 @@ function markAirport(code){
     if(k==='alt'){
       const old=state.alts.findIndex(p=>p.icao===a.code);
       if(old>=0)state.alts[old]=pt;else state.alts.push(pt);
-      showAllAlts=true;$('altBtn').textContent='Tüm acil meydanlar: açık';$('altBtn').setAttribute('aria-pressed','true');
+      showAllAlts=true;$('altBtn').textContent='Tüm emercensi meydanlar: açık';$('altBtn').setAttribute('aria-pressed','true');
     }else state[k]=pt;
     if(sim)sim.follow=false;
     state.center={lat:a.lat,lon:a.lon};
@@ -1094,7 +1094,7 @@ $('clear').addEventListener('click',()=>{
 });
 $('altBtn').addEventListener('click',()=>{
   showAllAlts=!showAllAlts;
-  $('altBtn').textContent='Tüm acil meydanlar: '+(showAllAlts?'açık':'gizli');
+  $('altBtn').textContent='Tüm emercensi meydanlar: '+(showAllAlts?'açık':'gizli');
   $('altBtn').setAttribute('aria-pressed',String(showAllAlts));
   scheduleDraw();
 });
