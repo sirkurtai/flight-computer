@@ -88,6 +88,7 @@ input:disabled,select:disabled{opacity:.45}
       <button class="btn small" id="zoomOut" aria-label="Uzaklaştır">−</button>
       <button class="btn small" id="zoomIn" aria-label="Yakınlaştır">+</button>
       <button class="btn small" id="satBtn" aria-pressed="true">Uydu: açık</button>
+      <button class="btn small" id="altBtn" aria-pressed="false">Tüm acil meydanlar: gizli</button>
     </div>
     <div class="field">
       <label for="center">Merkez (enlem, boylam)</label>
@@ -174,6 +175,10 @@ const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Ima
 const DEFAULT_CENTER = {lat:32.8941, lon:13.2761};
 const R_NM = 3440.065, KM_PER_NM = 1.852, TS = 256;
 const NS = 'http://www.w3.org/2000/svg';
+const BRIGHT_CP = '#60a5fa';
+let showAllAlts = false;
+// En yakın acil meydan her zaman görünür; diğerleri yalnızca düğme açıkken.
+function altVisible(a, near){ return showAllAlts || a===near; }
 const $ = id => document.getElementById(id);
 
 const rid = () => Math.random().toString(36).slice(2,9);
@@ -412,6 +417,7 @@ function draw(){
   const near=nearestAlt();
   if(state.arr){
     state.alts.forEach(alt=>{
+      if(!altVisible(alt,near)) return;
       const pts=[P(state.arr),P(alt)];
       const isNear = alt===near;
       ctx.save(); ctx.setLineDash([6,5]);
@@ -427,13 +433,21 @@ function draw(){
     ctx.restore();
   }
 
+  const nx = sim ? sim.nextIdx : 0;
   allPts().forEach(p=>{
+    if(p.kind==='alt' && !altVisible(p,near)) return;
     const s=P(p);
-    const hi = sim && state.cps[sim.nextIdx]===p;
-    const faded = p.kind==='alt' && p!==near;
+    let col=KIND[p.kind].color, alpha=1, hi=false, glow=false;
+    if(p.kind==='cp'){
+      const ci=state.cps.indexOf(p);
+      if(ci<nx) alpha=0.35;
+      else if(ci===nx){ col=BRIGHT_CP; hi=true; glow=true; }
+    }
+    if(p.kind==='alt' && p!==near) alpha=0.35;
     ctx.save();
-    if(faded) ctx.globalAlpha=0.35;
-    drawMarker(s.x,s.y,KIND[p.kind].color,labelFor(p),hi);
+    ctx.globalAlpha=alpha;
+    if(glow){ ctx.shadowColor=BRIGHT_CP; ctx.shadowBlur=14; }
+    drawMarker(s.x,s.y,col,labelFor(p),hi);
     ctx.restore();
   });
   if(sim){
@@ -462,13 +476,20 @@ function drawDial(){
   const near=nearestAlt();
   allPts().forEach(p=>{
     if(!sim && p===state.dep) return;
+    if(p.kind==='alt' && !altVisible(p,near)) return;
     const b=brg(ref,p), d=distNm(ref,p);
-    const col=KIND[p.kind].color;
+    let col=KIND[p.kind].color, op=1;
+    if(p.kind==='cp'){
+      const ci=state.cps.indexOf(p), nx=sim?sim.nextIdx:0;
+      if(ci<nx) op=0.35;
+      else if(ci===nx) col=BRIGHT_CP;
+    }
+    if(p.kind==='alt' && p!==near) op=0.35;
     const tp=polar(b,262);
     g.appendChild(svgEl('polygon',{
       points:'0,-10 9,7 -9,7',
       fill:col,
-      opacity: (p.kind==='alt' && p!==near) ? 0.35 : 1,
+      opacity: op,
       stroke: p===near ? '#ffffff' : '#0b0f14',
       'stroke-width': p===near ? 2.5 : 1.2,
       transform:'translate('+tp.x+','+tp.y+') rotate('+(b+180)+')'
@@ -476,7 +497,7 @@ function drawDial(){
     const lp=polar(b,292);
     const sn=Math.sin(toRad(b));
     const anchor = sn>0.3 ? 'start' : (sn<-0.3 ? 'end' : 'middle');
-    const t=svgEl('text',{x:lp.x,y:lp.y,'text-anchor':anchor,'font-size':12,'font-weight':600,fill:col});
+    const t=svgEl('text',{x:lp.x,y:lp.y,'text-anchor':anchor,'font-size':12,'font-weight':600,fill:col,opacity:op});
     t.appendChild(svgEl('tspan',{x:lp.x,dy:'-0.6em'}, labelFor(p)));
     t.appendChild(svgEl('tspan',{x:lp.x,dy:'1.25em','font-weight':400,fill:'#e6edf3','font-size':11}, pad3(b)+'° · '+d.toFixed(1)+' nm'));
     g.appendChild(t);
@@ -851,6 +872,12 @@ $('clear').addEventListener('click',()=>{
   if(!state.dep && !state.arr && !state.alts.length && !state.cps.length) return;
   commit(()=>{ state.dep=null; state.arr=null; state.alts=[]; state.cps=[]; });
   mode='dep'; syncModes(); updateHud();
+});
+$('altBtn').addEventListener('click',()=>{
+  showAllAlts=!showAllAlts;
+  $('altBtn').textContent='Tüm acil meydanlar: '+(showAllAlts?'açık':'gizli');
+  $('altBtn').setAttribute('aria-pressed',String(showAllAlts));
+  scheduleDraw();
 });
 $('zoomIn').addEventListener('click',()=>setZoom(state.zoom+1));
 $('zoomOut').addEventListener('click',()=>setZoom(state.zoom-1));
