@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Seyrüsefer planlayıcı: uydu haritası üzerinde doğrusal rota, check point ve acil meydan planlama.">
+<meta name="description" content="Seyrüsefer planlayıcı: uydu haritası üzerinde doğrusal rota, check point, acil meydan ve uçuş simülatörü.">
 <title>Seyrüsefer Planlayıcı</title>
 <style>
 :root{
@@ -18,24 +18,25 @@ body{padding:16px;min-height:100%}
 h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
 h2{font-size:15px;margin:0 0 10px;font-weight:650}
 .app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.dial{position:relative;width:min(92vw,520px);aspect-ratio:1;margin:0 auto}
-.ring{position:absolute;inset:0;width:100%;height:100%}
+.dial{position:relative;width:min(86vw,480px);aspect-ratio:1;margin:18px auto 22px}
+.ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .map{position:absolute;left:11.2%;top:11.2%;width:77.6%;height:77.6%;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
 .map canvas{display:block;width:100%;height:100%}
 .hud{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);width:76%;text-align:center;font-size:12px;line-height:1.4;color:#fff;background:rgba(8,12,18,.74);padding:5px 8px;border-radius:8px;pointer-events:none}
 .hud b{font-weight:700}
 .hud .sat{color:#fcd34d}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
-.bar{display:flex;flex-wrap:wrap;gap:8px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px}
 .btn[aria-pressed="true"]{border-color:currentColor;background:#1d2733}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.small{padding:4px 10px;min-height:32px;font-size:13px}
-.btn:focus-visible,input:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 .btn svg{width:18px;height:18px;flex:none}
 .field{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.field label{font-size:13px;color:var(--muted);white-space:nowrap}
-input[type=text],input[type=number]{font:inherit;font-size:15px;color:var(--ink);background:#0e141b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;min-width:0}
+.field label,.lbl{font-size:13px;color:var(--muted);white-space:nowrap}
+input[type=text],input[type=number],select{font:inherit;font-size:15px;color:var(--ink);background:#0e141b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;min-width:0}
+input[type=range]{accent-color:#7dd3fc;flex:1;min-width:120px}
 .field input[type=text]{flex:1;min-width:150px}
 input.name{width:100%;font-weight:600}
 .row{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
@@ -45,12 +46,19 @@ input.name{width:100%;font-weight:600}
 .meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ctl{display:flex;gap:4px;flex:none}
 .ctl .btn{padding:4px 8px;min-height:32px}
+.sim-row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.sim-row .lbl{min-width:52px}
+.readout{font-size:13px;line-height:1.6;margin-top:10px;font-variant-numeric:tabular-nums}
+.readout div{overflow-wrap:anywhere}
+.readout .big{font-size:15px;font-weight:650}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:14px}
 .sum .k{color:var(--muted);font-size:12px}
 .sum .v{font-variant-numeric:tabular-nums;font-weight:600}
 .sum .wide{grid-column:1/-1}
+.sum .wide div{font-variant-numeric:tabular-nums;font-size:13px;line-height:1.6}
 .empty{color:var(--muted);font-size:13px;margin:4px 0}
 .note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+input:disabled,select:disabled{opacity:.45}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -64,6 +72,7 @@ input.name{width:100%;font-weight:600}
       <circle cx="250" cy="250" r="194" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
       <g id="ticks"></g>
       <g id="labels" font-family="system-ui,sans-serif" fill="#e6edf3" text-anchor="middle" dominant-baseline="middle"></g>
+      <g id="marks" font-family="system-ui,sans-serif"></g>
     </svg>
     <div class="map" id="map">
       <canvas id="cv"></canvas>
@@ -85,7 +94,48 @@ input.name{width:100%;font-weight:600}
       <input type="text" id="center" inputmode="decimal" autocomplete="off">
       <button class="btn small" id="goto">Git</button>
     </div>
-    <p class="note">Bir tür seçip haritaya dokunun. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
+    <p class="note">Bir tür seçip haritaya dokunun. Acil meydanı birden fazla ekleyebilirsiniz. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
+  </div>
+
+  <div class="card">
+    <h2>Uçuş simülatörü</h2>
+    <div class="bar">
+      <button class="btn small" id="simToggle">Uçağı başlat</button>
+      <button class="btn small simctl" id="simPlay" disabled>Oynat</button>
+      <button class="btn small simctl" id="simReset" disabled>Başa al</button>
+      <label class="lbl" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="simFollow" class="simctl" disabled> Takip et</label>
+      <select id="simScale" class="simctl" aria-label="Zaman hızı" disabled>
+        <option value="1">1×</option>
+        <option value="5">5×</option>
+        <option value="20">20×</option>
+        <option value="60">60×</option>
+      </select>
+    </div>
+    <div class="sim-row">
+      <span class="lbl">Yön</span>
+      <button class="btn small simctl" data-d="-10" disabled>−10°</button>
+      <button class="btn small simctl" data-d="-1" disabled>−1°</button>
+      <button class="btn small simctl" data-d="1" disabled>+1°</button>
+      <button class="btn small simctl" data-d="10" disabled>+10°</button>
+      <span id="hdgVal" class="lbl" style="min-width:44px;text-align:right">—</span>
+    </div>
+    <div class="sim-row">
+      <input type="range" id="hdgSlider" min="0" max="359" step="1" class="simctl" disabled aria-label="Uçak yönü">
+    </div>
+    <div class="sim-row">
+      <span class="lbl">Hız</span>
+      <input type="range" id="simSpd" min="40" max="300" step="5" class="simctl" disabled aria-label="Hız (kt)">
+      <span id="simSpdVal" class="lbl" style="min-width:56px;text-align:right">—</span>
+    </div>
+    <div class="sim-row">
+      <button class="btn small simctl" id="simNextBtn" disabled>Sonraki noktaya yönel</button>
+    </div>
+    <div class="readout">
+      <div class="big" id="simRead">Uçak yok. "Uçağı başlat" ile ekleyin.</div>
+      <div id="simNext"></div>
+      <div id="simNear"></div>
+    </div>
+    <p class="note">Uçağı haritada parmakla sürükleyerek konumunu değiştirebilirsiniz. Pusulada kırmızı çizgi uçağın anlık yönünü, renkli üçgenler noktaların uçaktan görünen yönünü gösterir.</p>
   </div>
 
   <div class="card">
@@ -99,8 +149,8 @@ input.name{width:100%;font-weight:600}
       <div><div class="k">Toplam mesafe</div><div class="v" id="tNm">—</div></div>
       <div><div class="k">Toplam (km)</div><div class="v" id="tKm">—</div></div>
       <div><div class="k">Tahmini süre</div><div class="v" id="tEte">—</div></div>
-      <div><div class="k">Hız (kt)</div><input type="number" id="speed" min="10" max="600" step="5" style="width:110px"></div>
-      <div class="wide"><div class="k">Acil meydan (varıştan)</div><div class="v" id="altInfo">—</div></div>
+      <div><div class="k">Planlanan hız (kt)</div><input type="number" id="speed" min="10" max="600" step="5" style="width:110px"></div>
+      <div class="wide"><div class="k">Acil meydanlar (varıştan)</div><div id="altInfo"></div></div>
     </div>
   </div>
 </div>
@@ -116,17 +166,20 @@ const KIND = {
   alt: {label:'Acil meydan',  color:'#facc15', def:'Acil meydan'}
 };
 const MODE_ORDER = ['dep','cp','arr','alt'];
-const STORE_KEY = 'seyrusefer-v1';
+const STORE_KEY = 'seyrusefer-v2';
+const OLD_KEY = 'seyrusefer-v1';
 // Esri World Imagery: kayıt gerektirmeyen uydu karoları (z/y/x).
 const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
 const DEFAULT_CENTER = {lat:32.8941, lon:13.2761};
 const R_NM = 3440.065, KM_PER_NM = 1.852, TS = 256;
+const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
 
 const rid = () => Math.random().toString(36).slice(2,9);
 const clampZoom = z => Math.max(5, Math.min(18, z));
 const pad3 = n => String(Math.round(n) % 360).padStart(3,'0');
 const toRad = d => d*Math.PI/180;
+const toDeg = r => r*180/Math.PI;
 
 function validPt(p, kind){
   if(!p || !isFinite(p.lat) || !isFinite(p.lon)) return null;
@@ -134,14 +187,20 @@ function validPt(p, kind){
 }
 function load(){
   try{
-    const raw = localStorage.getItem(STORE_KEY);
+    let raw = localStorage.getItem(STORE_KEY);
+    let old = false;
+    if(!raw){ raw = localStorage.getItem(OLD_KEY); old = !!raw; }
     if(!raw) return null;
     const s = JSON.parse(raw);
     if(!s || typeof s !== 'object') return null;
+    let alts = [];
+    if(Array.isArray(s.alts)) alts = s.alts.map(p => validPt(p,'alt')).filter(Boolean);
+    else if(s.alt) alts = [validPt(s.alt,'alt')].filter(Boolean);
+    void old;
     return {
       dep: validPt(s.dep,'dep'),
       arr: validPt(s.arr,'arr'),
-      alt: validPt(s.alt,'alt'),
+      alts,
       cps: Array.isArray(s.cps) ? s.cps.map(p => validPt(p,'cp')).filter(Boolean) : [],
       center: (s.center && isFinite(s.center.lat) && isFinite(s.center.lon)) ? {lat:+s.center.lat, lon:+s.center.lon} : {...DEFAULT_CENTER},
       zoom: clampZoom(Number(s.zoom) || 10),
@@ -153,17 +212,19 @@ function save(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
 }
 
-let state = load() || {dep:null, arr:null, alt:null, cps:[], center:{...DEFAULT_CENTER}, zoom:10, speed:120};
+let state = load() || {dep:null, arr:null, alts:[], cps:[], center:{...DEFAULT_CENTER}, zoom:10, speed:120};
 let mode = 'dep';
 let useSat = true;
 let satFailed = false;
+let sim = null;            // {lat,lon,hdg,kts,running,scale,nextIdx,follow,arrived}
+let simRaf = 0, lastFrame = null;
 const hist = [];
 
 /* ---------- Web Mercator ---------- */
 function lonToX(lon,z){ return (lon+180)/360*TS*Math.pow(2,z); }
 function latToY(lat,z){ const r=toRad(lat); return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*TS*Math.pow(2,z); }
 function xToLon(x,z){ return x/(TS*Math.pow(2,z))*360-180; }
-function yToLat(y,z){ const n=Math.PI-2*Math.PI*y/(TS*Math.pow(2,z)); return 180/Math.PI*Math.atan(Math.sinh(n)); }
+function yToLat(y,z){ const n=Math.PI-2*Math.PI*y/(TS*Math.pow(2,z)); return toDeg(Math.atan(Math.sinh(n))); }
 
 /* ---------- Geometri ---------- */
 function distNm(a,b){
@@ -175,9 +236,10 @@ function brg(a,b){
   const p1=toRad(a.lat), p2=toRad(b.lat), dl=toRad(b.lon-a.lon);
   const y=Math.sin(dl)*Math.cos(p2);
   const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
-  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+  return (toDeg(Math.atan2(y,x))+360)%360;
 }
 function routePts(){ return [state.dep, ...state.cps, state.arr].filter(Boolean); }
+function allPts(){ return [state.dep, ...state.cps, state.arr, ...state.alts].filter(Boolean); }
 function legs(){
   const r=routePts(), out=[];
   for(let i=1;i<r.length;i++) out.push({nm:distNm(r[i-1],r[i])});
@@ -189,6 +251,20 @@ function dmm(v,pos,neg){
   return d+'°'+(m<10?'0':'')+m.toFixed(1)+'′'+(v>=0?pos:neg);
 }
 function fmtCoord(lat,lon){ return dmm(lat,'K','G')+'  '+dmm(lon,'D','B'); }
+function labelFor(p){
+  if(p.kind==='cp'){ const i=state.cps.indexOf(p); return '#'+(i+1)+' '+p.name; }
+  return p.name || KIND[p.kind].label;
+}
+function nearestAlt(){
+  if(!sim || !state.alts.length) return null;
+  return state.alts.reduce((best,a)=> (!best || distNm(sim,a)<distNm(sim,best)) ? a : best, null);
+}
+function nextTarget(){
+  if(!sim) return null;
+  if(sim.nextIdx < state.cps.length) return state.cps[sim.nextIdx];
+  if(!sim.arrived && state.arr) return state.arr;
+  return null;
+}
 
 /* ---------- Uydu karoları (yüklenemezse yedek doku) ---------- */
 function hash(x,y){ const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); }
@@ -267,20 +343,37 @@ function strokePath(pts,color,w){
   pts.forEach((s,i)=> i ? ctx.lineTo(s.x,s.y) : ctx.moveTo(s.x,s.y));
   ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.stroke();
 }
-function drawMarker(x,y,color,label){
+function drawMarker(x,y,color,label,highlight){
   ctx.save();
+  if(highlight){
+    ctx.beginPath(); ctx.arc(x,y,15,0,Math.PI*2);
+    ctx.setLineDash([4,3]); ctx.lineWidth=2; ctx.strokeStyle='#ffffff'; ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.beginPath(); ctx.moveTo(x,y-10); ctx.lineTo(x+9,y+5); ctx.lineTo(x-9,y+5); ctx.closePath();
   ctx.fillStyle=color; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#0b0f14'; ctx.stroke();
   ctx.beginPath(); ctx.rect(x-11,y+7,22,3.5);
   ctx.fillStyle=color; ctx.fill(); ctx.stroke();
   ctx.font='600 12px system-ui,sans-serif'; ctx.textBaseline='middle'; ctx.textAlign='left';
   ctx.lineJoin='round'; ctx.lineWidth=3.5; ctx.strokeStyle='rgba(0,0,0,.85)';
-  ctx.strokeText(label,x+15,y);
-  ctx.fillStyle='#ffffff'; ctx.fillText(label,x+15,y);
+  ctx.strokeText(label,x+16,y);
+  ctx.fillStyle='#ffffff'; ctx.fillText(label,x+16,y);
+  ctx.restore();
+}
+function drawPlane(x,y,h){
+  ctx.save();
+  ctx.translate(x,y); ctx.rotate(toRad(h));
+  ctx.beginPath();
+  [[0,-12],[2,-3],[11,2],[11,5],[2,2],[2,8],[5,10],[5,12],[0,11],[-5,12],[-5,10],[-2,8],[-2,2],[-11,5],[-11,2],[-2,-3]]
+    .forEach(([px,py],i)=> i ? ctx.lineTo(px,py) : ctx.moveTo(px,py));
+  ctx.closePath();
+  ctx.fillStyle='#ffffff'; ctx.strokeStyle='#000000'; ctx.lineWidth=1.2;
+  ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
 function draw(){
+  drawDial();
   if(!D) return;
   const Z=state.zoom, n=Math.pow(2,Z);
   const c=centerWorld(), ox=c.x-D/2, oy=c.y-D/2;
@@ -302,21 +395,97 @@ function draw(){
     const pts=r.map(P);
     strokePath(pts,'rgba(0,0,0,.6)',5);
     strokePath(pts,'#ffffff',2.2);
-  }
-  if(state.arr && state.alt){
-    const pts=[P(state.arr),P(state.alt)];
-    ctx.save(); ctx.setLineDash([6,5]);
-    strokePath(pts,'rgba(0,0,0,.6)',4);
-    strokePath(pts,KIND.alt.color,2);
+    // Bacak başları (heading) orta noktalarda
+    ctx.save();
+    ctx.font='600 11px system-ui,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(let i=1;i<r.length;i++){
+      const a=P(r[i-1]), b=P(r[i]);
+      const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+      const txt=pad3(brg(r[i-1],r[i]))+'°';
+      ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.strokeText(txt,mx,my);
+      ctx.fillStyle='#7dd3fc'; ctx.fillText(txt,mx,my);
+    }
     ctx.restore();
   }
-  [state.dep,...state.cps,state.arr,state.alt].filter(Boolean).forEach(p=>{
+  if(state.arr){
+    state.alts.forEach(alt=>{
+      const pts=[P(state.arr),P(alt)];
+      ctx.save(); ctx.setLineDash([6,5]);
+      strokePath(pts,'rgba(0,0,0,.6)',4);
+      strokePath(pts,KIND.alt.color,2);
+      ctx.restore();
+    });
+  }
+  const near=nearestAlt();
+  if(sim && near){
+    const a=P(near), s=P(sim);
+    ctx.save(); ctx.setLineDash([2,4]);
+    strokePath([s,a],KIND.alt.color,1.5);
+    ctx.restore();
+  }
+
+  allPts().forEach(p=>{
     const s=P(p);
-    drawMarker(s.x,s.y,KIND[p.kind].color,p.name||KIND[p.kind].label);
+    const hi = sim && state.cps[sim.nextIdx]===p;
+    drawMarker(s.x,s.y,KIND[p.kind].color,labelFor(p),hi);
   });
+  if(sim){
+    const q=P(sim);
+    drawPlane(q.x,q.y,sim.hdg);
+  }
 }
 
-/* ---------- Ekran - harita koordinatı dönüşümü ---------- */
+/* ---------- Pusula kadranı: uçak yönü, nokta yönleri, en yakın acil meydan ---------- */
+function polar(deg,R){ return {x:250+R*Math.sin(toRad(deg)), y:250-R*Math.cos(toRad(deg))}; }
+function svgEl(tag,attrs,text){
+  const el=document.createElementNS(NS,tag);
+  for(const k in attrs) el.setAttribute(k,attrs[k]);
+  if(text!=null) el.textContent=text;
+  return el;
+}
+function drawDial(){
+  const g=$('marks');
+  g.textContent='';
+  const ref = sim ? sim : state.dep;
+  if(!ref) return;
+  if(sim){
+    const a=polar(sim.hdg,224), b=polar(sim.hdg,248);
+    g.appendChild(svgEl('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#ef4444','stroke-width':5,'stroke-linecap':'round'}));
+  }
+  const near=nearestAlt();
+  allPts().forEach(p=>{
+    if(!sim && p===state.dep) return;
+    const b=brg(ref,p), d=distNm(ref,p);
+    const col=KIND[p.kind].color;
+    const tp=polar(b,262);
+    g.appendChild(svgEl('polygon',{
+      points:'0,-10 9,7 -9,7',
+      fill:col,
+      stroke: p===near ? '#ffffff' : '#0b0f14',
+      'stroke-width': p===near ? 2.5 : 1.2,
+      transform:'translate('+tp.x+','+tp.y+') rotate('+(b+180)+')'
+    }));
+    const lp=polar(b,292);
+    const sn=Math.sin(toRad(b));
+    const anchor = sn>0.3 ? 'start' : (sn<-0.3 ? 'end' : 'middle');
+    const t=svgEl('text',{x:lp.x,y:lp.y,'text-anchor':anchor,'font-size':12,'font-weight':600,fill:col});
+    t.appendChild(svgEl('tspan',{x:lp.x,dy:'-0.6em'}, labelFor(p)));
+    t.appendChild(svgEl('tspan',{x:lp.x,dy:'1.25em','font-weight':400,fill:'#e6edf3','font-size':11}, pad3(b)+'° · '+d.toFixed(1)+' nm'));
+    g.appendChild(t);
+  });
+  if(near){
+    const b=brg(sim,near), d=distNm(sim,near);
+    const tp=polar(b,262);
+    g.appendChild(svgEl('circle',{cx:tp.x,cy:tp.y,r:17,fill:'none',stroke:KIND.alt.color,'stroke-width':1.5,'stroke-dasharray':'3 3'}));
+  }
+}
+
+/* ---------- Dokunma / fare ---------- */
+let drag=null;
+function planeScreenPos(){
+  const Z=state.zoom, c=centerWorld();
+  return {x:lonToX(sim.lon,Z)-(c.x-D/2), y:latToY(sim.lat,Z)-(c.y-D/2)};
+}
 function screenToLatLon(sx,sy){
   const c=centerWorld(), ox=c.x-D/2, oy=c.y-D/2;
   return {lat:yToLat(oy+sy,state.zoom), lon:xToLon(ox+sx,state.zoom)};
@@ -325,29 +494,44 @@ function panBy(dx,dy){
   const c=centerWorld();
   state.center={lat:yToLat(c.y-dy,state.zoom), lon:xToLon(c.x-dx,state.zoom)};
 }
-
-/* ---------- Dokunma / fare ---------- */
-let drag=null;
 cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);
-  drag={sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false};
+  const rc=cv.getBoundingClientRect();
+  let onPlane=false;
+  if(sim){
+    const q=planeScreenPos(), lx=e.clientX-rc.left, ly=e.clientY-rc.top;
+    onPlane = Math.hypot(lx-q.x, ly-q.y) < 24;
+  }
+  drag={sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, plane:onPlane};
 });
 cv.addEventListener('pointermove',e=>{
   if(!drag) return;
   if(!drag.moved && Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy)<6) return;
   const dx=e.clientX-drag.lx, dy=e.clientY-drag.ly;
   drag.moved=true; drag.lx=e.clientX; drag.ly=e.clientY;
-  panBy(dx,dy); scheduleDraw();
+  if(drag.plane && sim){
+    const rc=cv.getBoundingClientRect();
+    const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
+    sim.lat=p.lat; sim.lon=p.lon;
+    if(sim.follow) state.center={lat:sim.lat, lon:sim.lon};
+    updateSimUI();
+  } else {
+    if(sim) sim.follow=false;
+    panBy(dx,dy);
+  }
+  scheduleDraw();
 });
 cv.addEventListener('pointerup',e=>{
   if(!drag) return;
   const was=drag; drag=null;
   if(!was.moved){
-    const rc=cv.getBoundingClientRect();
-    const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
-    place(p.lat,p.lon);
+    if(!was.plane){
+      const rc=cv.getBoundingClientRect();
+      const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
+      place(p.lat,p.lon);
+    }
   }else{
-    save(); syncCenterField(); updateHud();
+    save(); syncCenterField(); updateHud(); updateSimUI();
   }
 });
 cv.addEventListener('pointercancel',()=>{ drag=null; });
@@ -362,8 +546,11 @@ wrap.addEventListener('wheel',e=>{
 },{passive:false});
 
 /* ---------- Durum değişiklikleri ---------- */
+function snapshot(){
+  return JSON.stringify({dep:state.dep,arr:state.arr,alts:state.alts,cps:state.cps});
+}
 function commit(fn){
-  hist.push(JSON.stringify({dep:state.dep,arr:state.arr,alt:state.alt,cps:state.cps}));
+  hist.push(snapshot());
   if(hist.length>60) hist.shift();
   fn();
   afterChange();
@@ -371,15 +558,21 @@ function commit(fn){
 function place(lat,lon){
   const k=mode;
   commit(()=>{
-    const name = k==='cp' ? 'CP'+(state.cps.length+1) : KIND[k].def;
+    let name;
+    if(k==='cp') name='CP'+(state.cps.length+1);
+    else if(k==='alt') name='Acil meydan '+(state.alts.length+1);
+    else name=KIND[k].def;
     const pt={id:rid(), kind:k, name, lat, lon};
-    if(k==='cp') state.cps.push(pt); else state[k]=pt;
+    if(k==='cp') state.cps.push(pt);
+    else if(k==='alt') state.alts.push(pt);
+    else state[k]=pt;
   });
   if(k==='dep'){ mode='cp'; syncModes(); updateHud(); }
 }
 function removePt(p){
   commit(()=>{
     if(p.kind==='cp') state.cps=state.cps.filter(c=>c!==p);
+    else if(p.kind==='alt') state.alts=state.alts.filter(a=>a!==p);
     else state[p.kind]=null;
   });
 }
@@ -391,7 +584,7 @@ function moveCp(i,dir){
 function undo(){
   if(!hist.length) return;
   const prev=JSON.parse(hist.pop());
-  state.dep=prev.dep; state.arr=prev.arr; state.alt=prev.alt; state.cps=prev.cps;
+  state.dep=prev.dep; state.arr=prev.arr; state.alts=prev.alts||[]; state.cps=prev.cps;
   afterChange();
 }
 function setZoom(z){
@@ -401,9 +594,102 @@ function setZoom(z){
   save(); updateHud(); scheduleDraw();
 }
 function afterChange(){
-  save(); renderList(); updateSummary(); updateHud();
+  save(); renderList(); updateSummary(); updateHud(); updateSimUI();
   $('undo').disabled=!hist.length;
   scheduleDraw();
+}
+
+/* ---------- Uçuş simülatörü ---------- */
+function startSim(){
+  const s=state.dep || state.center;
+  sim={lat:s.lat, lon:s.lon, hdg:0, kts:Number($('simSpd').value)||120,
+       running:false, scale:Number($('simScale').value)||1, nextIdx:0, follow:true, arrived:false};
+  const t=nextTarget();
+  if(t) sim.hdg=Math.round(brg(sim,t))%360;
+  state.center={lat:sim.lat, lon:sim.lon};
+  afterChange();
+}
+function stopSim(){
+  if(sim) sim.running=false;
+  sim=null;
+  afterChange();
+}
+function moveBy(nm){
+  const delta=nm/R_NM, th=toRad(sim.hdg);
+  const p1=toRad(sim.lat), l1=toRad(sim.lon);
+  const p2=Math.asin(Math.sin(p1)*Math.cos(delta)+Math.cos(p1)*Math.sin(delta)*Math.cos(th));
+  const l2=l1+Math.atan2(Math.sin(th)*Math.sin(delta)*Math.cos(p1), Math.cos(delta)-Math.sin(p1)*Math.sin(p2));
+  sim.lat=toDeg(p2);
+  sim.lon=((toDeg(l2)+540)%360)-180;
+}
+function checkPass(){
+  const t=nextTarget();
+  if(!t) return;
+  if(distNm(sim,t)<0.4){
+    if(t.kind==='cp'){ sim.nextIdx++; }
+    else { sim.arrived=true; sim.running=false; }
+  }
+}
+function simTick(ts){
+  if(!sim || !sim.running){ simRaf=0; return; }
+  const dt = lastFrame==null ? 0 : Math.min(0.1,(ts-lastFrame)/1000);
+  lastFrame=ts;
+  let rem = sim.kts/3600*dt*sim.scale;
+  while(rem>1e-7 && sim && sim.running){
+    const s=Math.min(0.05,rem);
+    moveBy(s); rem-=s;
+    checkPass();
+  }
+  if(sim && sim.follow) state.center={lat:sim.lat, lon:sim.lon};
+  scheduleDraw();
+  updateSimUI();
+  simRaf=requestAnimationFrame(simTick);
+}
+function togglePlay(){
+  if(!sim) return;
+  if(sim.arrived){ sim.arrived=false; sim.nextIdx=state.cps.length; }
+  sim.running=!sim.running;
+  if(sim.running){
+    lastFrame=null;
+    if(!simRaf) simRaf=requestAnimationFrame(simTick);
+  }
+  updateSimUI();
+}
+function resetSim(){
+  if(!sim) return;
+  const s=state.dep || state.center;
+  sim.lat=s.lat; sim.lon=s.lon;
+  sim.nextIdx=0; sim.arrived=false; sim.running=false;
+  const t=nextTarget();
+  if(t) sim.hdg=Math.round(brg(sim,t))%360;
+  if(sim.follow) state.center={lat:sim.lat, lon:sim.lon};
+  afterChange();
+}
+function updateSimUI(){
+  $('simToggle').textContent = sim ? 'Uçağı kaldır' : 'Uçağı başlat';
+  $('simPlay').textContent = sim && sim.running ? 'Durdur' : 'Oynat';
+  document.querySelectorAll('.simctl').forEach(el=>{ el.disabled=!sim; });
+  if(!sim){
+    $('simRead').textContent='Uçak yok. "Uçağı başlat" ile ekleyin.';
+    $('simNext').textContent=''; $('simNear').textContent='';
+    $('hdgVal').textContent='—'; $('simSpdVal').textContent='—';
+    return;
+  }
+  $('simFollow').checked = sim.follow;
+  $('simScale').value = String(sim.scale);
+  $('hdgSlider').value = String(Math.round(sim.hdg)%360);
+  $('hdgVal').textContent = pad3(sim.hdg)+'°';
+  $('simSpd').value = String(sim.kts);
+  $('simSpdVal').textContent = sim.kts+' kt';
+  $('simRead').textContent = 'HDG '+pad3(sim.hdg)+'°  ·  GS '+sim.kts+' kt  ·  '+fmtCoord(sim.lat,sim.lon);
+  const t=nextTarget();
+  $('simNext').textContent = t
+    ? 'Sıradaki: '+labelFor(t)+'  ·  '+pad3(brg(sim,t))+'°  ·  '+distNm(sim,t).toFixed(1)+' nm'
+    : (sim.arrived ? 'Varışa ulaşıldı' : 'Hedef yok');
+  const near=nearestAlt();
+  $('simNear').textContent = near
+    ? 'En yakın acil meydan: '+near.name+'  ·  '+pad3(brg(sim,near))+'°  ·  '+distNm(sim,near).toFixed(1)+' nm'
+    : (state.alts.length ? '' : 'Acil meydan işaretlenmedi');
 }
 
 /* ---------- Arayüz ---------- */
@@ -443,14 +729,16 @@ function metaText(p, route){
 }
 function renderList(){
   const list=$('list');
-  list.innerHTML='';
+  list.textContent='';
   const items=[];
   if(state.dep) items.push(state.dep);
   state.cps.forEach(c=>items.push(c));
   if(state.arr) items.push(state.arr);
-  if(state.alt) items.push(state.alt);
+  state.alts.forEach(a=>items.push(a));
   if(!items.length){
-    list.innerHTML='<p class="empty">Henüz nokta yok. Yukarıdan bir tür seçip haritaya dokunun.</p>';
+    const e=document.createElement('p'); e.className='empty';
+    e.textContent='Henüz nokta yok. Yukarıdan bir tür seçip haritaya dokunun.';
+    list.appendChild(e);
     return;
   }
   const route=routePts();
@@ -461,7 +749,7 @@ function renderList(){
     const inp=document.createElement('input');
     inp.type='text'; inp.className='name'; inp.value=p.name; inp.maxLength=24;
     inp.setAttribute('aria-label', KIND[p.kind].label+' adı');
-    inp.addEventListener('input',()=>{ p.name=inp.value; save(); scheduleDraw(); });
+    inp.addEventListener('input',()=>{ p.name=inp.value; save(); scheduleDraw(); updateSimUI(); });
     const meta=document.createElement('div'); meta.className='meta';
     meta.textContent=metaText(p,route);
     grow.append(inp,meta);
@@ -489,21 +777,30 @@ function updateSummary(){
     ete=Math.floor(mins/60)+' sa '+String(mins%60).padStart(2,'0')+' dk';
   }
   $('tEte').textContent=ete;
-  let alt;
-  if(state.arr && state.alt){
-    const d=distNm(state.arr,state.alt);
-    alt=pad3(brg(state.arr,state.alt))+'°  ·  '+d.toFixed(1)+' nm ('+(d*KM_PER_NM).toFixed(1)+' km)';
-  } else if(state.alt){
-    alt='Varış noktası belirlenmedi';
-  } else {
-    alt='Acil meydan işaretlenmedi';
+  const box=$('altInfo');
+  box.textContent='';
+  if(!state.alts.length){
+    box.textContent='Acil meydan işaretlenmedi';
+    return;
   }
-  $('altInfo').textContent=alt;
+  state.alts.forEach(a=>{
+    const div=document.createElement('div');
+    let t=a.name+': ';
+    if(state.arr){
+      const d=distNm(state.arr,a);
+      t+=pad3(brg(state.arr,a))+'°  ·  '+d.toFixed(1)+' nm ('+(d*KM_PER_NM).toFixed(1)+' km)';
+    } else {
+      t+='varış noktası yok';
+    }
+    div.textContent=t;
+    box.appendChild(div);
+  });
 }
 function updateHud(){
   const L=legs();
   let h='<div>Ekle: <b>'+KIND[mode].label+'</b>, haritaya dokunun</div>';
   h+='<div>Yakınlaştırma '+state.zoom+'  ·  '+(L.length ? 'Rota '+totalNm().toFixed(1)+' nm' : 'Rota yok')+'</div>';
+  if(sim) h+='<div>Uçak HDG '+pad3(sim.hdg)+'°  ·  '+sim.kts+' kt</div>';
   if(satFailed) h+='<div class="sat">Uydu karoları yüklenemedi; yer benzeri doku gösteriliyor.</div>';
   $('hud').innerHTML=h;
 }
@@ -511,28 +808,26 @@ function syncCenterField(){
   $('center').value=state.center.lat.toFixed(4)+', '+state.center.lon.toFixed(4);
 }
 
-/* ---------- Pusula halkası ---------- */
+/* ---------- Pusula halkası (sabit) ---------- */
 (function buildRing(){
-  const NS='http://www.w3.org/2000/svg';
   const ticks=$('ticks'), labels=$('labels');
   for(let d=0; d<360; d+=2){
     const th=d*Math.PI/180, major=d%30===0, mid=d%10===0;
     const r1=248, r2=major?224:(mid?236:242);
-    const l=document.createElementNS(NS,'line');
-    l.setAttribute('x1',250+r1*Math.sin(th)); l.setAttribute('y1',250-r1*Math.cos(th));
-    l.setAttribute('x2',250+r2*Math.sin(th)); l.setAttribute('y2',250-r2*Math.cos(th));
-    l.setAttribute('stroke', major?'#e6edf3':'#6b7786');
-    l.setAttribute('stroke-width', major?2:1);
+    const l=svgEl('line',{
+      x1:250+r1*Math.sin(th), y1:250-r1*Math.cos(th),
+      x2:250+r2*Math.sin(th), y2:250-r2*Math.cos(th),
+      stroke: major?'#e6edf3':'#6b7786', 'stroke-width': major?2:1
+    });
     ticks.appendChild(l);
     if(major){
-      const t=document.createElementNS(NS,'text');
       const rr=208;
-      t.setAttribute('x',250+rr*Math.sin(th)); t.setAttribute('y',250-rr*Math.cos(th));
       const name={0:'N',90:'E',180:'S',270:'W'}[d];
-      t.textContent = name || String(d).padStart(3,'0');
-      t.setAttribute('font-size', name?'20':'12');
-      t.setAttribute('font-weight', name?'700':'500');
-      if(name==='N') t.setAttribute('fill','#ef4444');
+      const t=svgEl('text',{
+        x:250+rr*Math.sin(th), y:250-rr*Math.cos(th),
+        'font-size': name?20:12, 'font-weight': name?700:500,
+        fill: name==='N' ? '#ef4444' : '#e6edf3'
+      }, name || String(d).padStart(3,'0'));
       labels.appendChild(t);
     }
   }
@@ -541,8 +836,8 @@ function syncCenterField(){
 /* ---------- Kontroller ---------- */
 $('undo').addEventListener('click',undo);
 $('clear').addEventListener('click',()=>{
-  if(!state.dep && !state.arr && !state.alt && !state.cps.length) return;
-  commit(()=>{ state.dep=null; state.arr=null; state.alt=null; state.cps=[]; });
+  if(!state.dep && !state.arr && !state.alts.length && !state.cps.length) return;
+  commit(()=>{ state.dep=null; state.arr=null; state.alts=[]; state.cps=[]; });
   mode='dep'; syncModes(); updateHud();
 });
 $('zoomIn').addEventListener('click',()=>setZoom(state.zoom+1));
@@ -562,7 +857,8 @@ $('goto').addEventListener('click',()=>{
   }
   $('center').removeAttribute('aria-invalid');
   state.center={lat:v[0], lon:v[1]};
-  save(); syncCenterField(); updateHud(); scheduleDraw();
+  if(sim) sim.follow=false;
+  save(); syncCenterField(); updateHud(); updateSimUI(); scheduleDraw();
 });
 $('center').addEventListener('keydown',e=>{ if(e.key==='Enter') $('goto').click(); });
 $('speed').value=state.speed;
@@ -572,14 +868,49 @@ $('speed').addEventListener('input',()=>{
   updateSummary();
 });
 
+// Simülatör kontrolleri
+$('simToggle').addEventListener('click',()=>{ sim ? stopSim() : startSim(); });
+$('simPlay').addEventListener('click',togglePlay);
+$('simReset').addEventListener('click',resetSim);
+$('simFollow').addEventListener('change',e=>{
+  if(!sim) return;
+  sim.follow=e.target.checked;
+  if(sim.follow) state.center={lat:sim.lat, lon:sim.lon};
+  scheduleDraw(); updateSimUI();
+});
+$('simScale').addEventListener('change',e=>{ if(sim) sim.scale=Number(e.target.value)||1; });
+document.querySelectorAll('[data-d]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    if(!sim) return;
+    sim.hdg=(sim.hdg+Number(b.dataset.d)+360)%360;
+    scheduleDraw(); updateSimUI();
+  });
+});
+$('hdgSlider').addEventListener('input',e=>{
+  if(!sim) return;
+  sim.hdg=Number(e.target.value);
+  scheduleDraw(); updateSimUI();
+});
+$('simSpd').addEventListener('input',e=>{
+  if(!sim) return;
+  sim.kts=Number(e.target.value);
+  updateSimUI();
+});
+$('simNextBtn').addEventListener('click',()=>{
+  const t=nextTarget();
+  if(!sim || !t) return;
+  sim.hdg=Math.round(brg(sim,t))%360;
+  scheduleDraw(); updateSimUI();
+});
+
 /* ---------- Başlangıç ---------- */
-$('satBtn').textContent='Uydu: açık';
 syncModes();
 syncCenterField();
 $('undo').disabled=true;
 renderList();
 updateSummary();
 updateHud();
+updateSimUI();
 sizeCanvas();
 })();
 </script>
