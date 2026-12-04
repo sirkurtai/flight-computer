@@ -962,8 +962,8 @@ function syncCenterField(){
 })();
 
 
-/* ---------- Türkiye meydan seçimi (OurAirports, test verisi) ---------- */
-const AIRPORT_CACHE='seyrusefer-tr-airports-v1';
+/* ---------- Dünya meydan seçimi (OurAirports, ICAO kodu veya ad ile) ---------- */
+const AIRPORT_CACHE='seyrusefer-airports-v2';
 const AIRPORT_URLS=[
   'https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv',
   'https://davidmegginson.github.io/ourairports-data/airports.csv'
@@ -984,32 +984,35 @@ function csvRows(csv, visit){
   }
   if(row.length||field){row.push(field);visit(row);}
 }
-function parseTurkishAirports(csv){
+function parseAirports(csv){
   let h=null;const found=new Map();
   csvRows(csv,row=>{
     if(!h){
       h=row.map(x=>x.replace(/^\uFEFF/,'').trim());
-      for(const k of ['icao_code','iso_country','type','name','latitude_deg','longitude_deg'])
+      for(const k of ['icao_code','iso_country','type','name','municipality','latitude_deg','longitude_deg'])
         if(!h.includes(k))throw Error('Eksik veri sütunu: '+k);
       return;
     }
     const get=k=>row[h.indexOf(k)]||'';
-    if(get('iso_country')!=='TR'||!['large_airport','medium_airport','small_airport'].includes(get('type')))return;
+    if(!['large_airport','medium_airport','small_airport'].includes(get('type')))return;
     const code=get('icao_code').trim().toUpperCase();
     const lat=Number(get('latitude_deg')),lon=Number(get('longitude_deg'));
-    if(!/^LT[A-Z]{2}$/.test(code)||!get('latitude_deg').trim()||!get('longitude_deg').trim()||
+    if(!/^[A-Z]{4}$/.test(code)||!get('latitude_deg').trim()||!get('longitude_deg').trim()||
        !Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180)return;
-    found.set(code,{code,name:get('name'),city:get('municipality'),lat,lon});
+    found.set(code,{code,name:get('name'),city:get('municipality'),country:get('iso_country'),lat,lon});
   });
-  return [...found.values()].sort((a,b)=>a.name.localeCompare(b.name,'tr')||a.code.localeCompare(b.code));
+  return [...found.values()].sort((x,y)=>x.code.localeCompare(y.code));
 }
 function airportNorm(x){return String(x).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();}
 function renderAirportOptions(){
   const q=airportNorm($('airportSearch').value);
   const sel=$('airportSelect');sel.replaceChildren(new Option('Meydan seçiniz…',''));
-  const filtered=airportRows.filter(a=>airportNorm(a.code+' '+a.name+' '+a.city).includes(q));
-  filtered.forEach(a=>sel.add(new Option(a.code+' – '+a.name,a.code)));
-  if(!filtered.length)sel.options[0].textContent='Meydan bulunamadı';
+  let filtered=q.length>=2 ? airportRows.filter(a=>airportNorm(a.code+' '+a.name+' '+a.city+' '+a.country).includes(q)) : [];
+  const total=filtered.length;
+  filtered.slice(0,150).forEach(a=>sel.add(new Option(a.code+' – '+a.name+(a.city?' ('+a.city+')':''),a.code)));
+  if(q.length<2)sel.options[0].textContent='En az 2 harf yazın';
+  else if(!total)sel.options[0].textContent='Meydan bulunamadı';
+  else if(total>150)sel.options[0].textContent='İlk 150 sonuç ('+total+' eşleşme); daha fazlası için arama yapın';
   sel.disabled=!filtered.length;
   $('airportSearch').disabled=!airportRows.length;
 }
@@ -1020,7 +1023,7 @@ async function loadAirports(force=false){
   let cached=null;
   try{cached=JSON.parse(localStorage.getItem(AIRPORT_CACHE)||'null');}catch(e){}
   if(cached && Array.isArray(cached.rows) && cached.rows.length){
-    airportRows=cached.rows.filter(a=>a && /^LT[A-Z]{2}$/.test(a.code)&&typeof a.name==='string'&&Number.isFinite(a.lat)&&Number.isFinite(a.lon));
+    airportRows=cached.rows.filter(a=>a && /^[A-Z]{4}$/.test(a.code)&&typeof a.name==='string'&&Number.isFinite(a.lat)&&Number.isFinite(a.lon));
     renderAirportOptions();
     $('airportStatus').textContent=airportRows.length+' meydan (cihazdaki test verisi).';
     if(!force && airportRows.length && Date.now()-cached.time<7*86400000){airportsLoading=false;$('airportReload').hidden=false;return;}
@@ -1031,7 +1034,7 @@ async function loadAirports(force=false){
     try{
       const res=await fetch(url,{signal:ctrl.signal});
       if(!res.ok)throw Error('HTTP '+res.status);
-      const rows=parseTurkishAirports(await res.text());
+      const rows=parseAirports(await res.text());
       if(!rows.length)throw Error('Meydan kaydı bulunamadı');
       airportRows=rows;
       try{localStorage.setItem(AIRPORT_CACHE,JSON.stringify({time:Date.now(),rows}));}catch(e){}
@@ -1063,6 +1066,12 @@ function markAirport(code){
   $('airportSelect').value='';
 }
 $('airportSearch').addEventListener('input',renderAirportOptions);
+$('airportSearch').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  e.preventDefault();
+  const c=$('airportSearch').value.trim().toUpperCase();
+  if(/^[A-Z]{4}$/.test(c)&&airportRows.some(a=>a.code===c))markAirport(c);
+});
 $('airportSelect').addEventListener('change',e=>markAirport(e.target.value));
 $('airportReload').addEventListener('click',()=>loadAirports(true));
 
