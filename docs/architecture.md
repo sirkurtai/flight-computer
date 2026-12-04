@@ -52,7 +52,7 @@ Kural: "veri kesildi" durumundaki bir değer canlı veri gibi gösterilmez. Ekra
 
 ## 5. Açık sorular
 
-- **Hedef cihaz:** Spec iPhone 17 diyor. Test cihazının iOS sürümü 18.7, bu da iPhone 17 ile uyumsuz görünüyor. Hangi cihazla test edildiği netleştirilmeli.
+- **Hedef cihaz (çözüldü):** Test telefonu iPhone 17, iOS 26.7.1. Spec ile uyumlu. Stage 1 tanılama dosyasındaki "iOS 18_7" yazısı Safari'nin sabit gösterdiği user-agent değeridir, gerçek sürüm değildir.
 - **Barometre çözümü:** Native köprü için üyelik mi, başka bir yol mu?
 - **Sensör füzyonu:** Yapay ufuk ve dikey hız filtresi için yöntem henüz seçilmedi. Bu, Stage 7 ve 10 öncesinde karara bağlanacak.
 - **Sertifika uyarısı:** Spec, uygulamanın sertifikalı gösterge yerine geçmediğini belirtmeyi istiyor. Uygulamaya bu uyarı eklenmeli.

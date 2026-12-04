@@ -1,6 +1,6 @@
 # Stage 1 sonuç raporu
 
-Cihaz: iPhone (model bilgisi tanılama dosyasında yok) · iOS 18.7 · Safari 26.6.2
+Cihaz: iPhone 17 (MG6J4TU/A) · iOS 26.7.1 · Safari 26.6.2 (tanılama dosyasındaki "iOS 18_7" user-agent'ın sabit değeridir, gerçek sürüm değildir)
 Tarih: 2026-12-04 (yerel saat 03:43)
 Tanılama dosyası: fc-stage1-1796348591676.json
 
@@ -25,7 +25,7 @@ Kestirme denemeleri (üçüncü taraf uygulamalar, Kısayollar, Sağlık veriler
 
 | Deneme | Kaynak | Sonuç | Doğrulandı mı |
 |--------|--------|-------|---------------|
-| Kestirmeler: "Şu anki konumu al" → "Konum girişinden Rakım bilgisini al" (ilk kısayol boş döndü, yeni kısayolda değer geldi) | iPhone Kestirmeler (yerleşik eylemler), iOS 18.7 | 70,5877666161 (birim metre varsayıldı). Bu değer GPS konumundan geliyor, barometreden değil. | Hayır. Bilinen bir yükseklikle karşılaştırılmadı ve birim henüz doğrulanmadı. |
+| Kestirmeler: "Şu anki konumu al" → "Konum girişinden Rakım bilgisini al" (ilk kısayol boş döndü, yeni kısayolda değer geldi) | iPhone Kestirmeler (yerleşik eylemler), iOS 26.7.1 | 70,5877666161 (birim metre varsayıldı). Bu değer GPS konumundan geliyor, barometreden değil. | Hayır. Bilinen bir yükseklikle karşılaştırılmadı ve birim henüz doğrulanmadı. |
 | Kestirmeler eylem araması: "göster" ve "sonucu göster" | iPhone Kestirmeler eylem listesi | "Sonucu Göster" çıkmadı. "basınç" ve "yükseklik" aramaları henüz yapılmadı. | Hayır. Barometre için eylem henüz bulunmadı. |
 | Actions uygulaması (Sindre Sorhus, ücretsiz): "Get Barometric Pressure" ve "Get Elevation" | Actions uygulaması, geliştiricinin açıklamasına göre basıncı cihazın kendi barometresinden alıyor (iOS'a özel) | Basınç: 102,116 kPa. Yükseklik: 64,753 m. Yükseklik eyleminin hangi veriyi kullandığı açıklanmıyor. | Kısmen. Kaynak geliştiricinin açıklamasına dayanıyor, ama değer henüz bir istasyon verisiyle karşılaştırılmadı. Bu yüzden doğrulandı sayılmaz. |
 
