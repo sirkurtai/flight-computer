@@ -17,9 +17,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)
 body{padding:16px;min-height:100%}
 h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
 .app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.dial{position:sticky;top:6px;z-index:5;width:min(84vw,420px);aspect-ratio:1;margin:0 auto 8px;user-select:none;-webkit-user-select:none}
+.dial{position:sticky;top:6px;z-index:5;width:min(92vw,470px);aspect-ratio:1;margin:0 auto 8px;user-select:none;-webkit-user-select:none}
 .ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.map{position:absolute;left:11.2%;top:11.2%;width:77.6%;height:77.6%;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
+.map{position:absolute;left:17.67%;top:17.67%;width:64.67%;height:64.67%;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
 .map canvas{display:block;width:100%;height:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
 h2{font-size:15px;margin:0 0 10px;font-weight:650}
@@ -70,7 +70,7 @@ input:disabled,select:disabled{opacity:.45}
   <h1>Seyrüsefer Planlayıcı</h1>
 
   <div class="dial" id="dial">
-    <svg class="ring" viewBox="0 0 500 500" aria-hidden="true">
+    <svg class="ring" viewBox="-50 -50 600 600" aria-hidden="true">
       <circle cx="250" cy="250" r="248" fill="#121820" stroke="#3a4450" stroke-width="2"/>
       <circle cx="250" cy="250" r="194" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
       <g id="ticks"></g>
@@ -491,16 +491,18 @@ function drawDial(){
     const c=polar(b,262);
     // Üçgen (uca doğru merkeze bakar)
     g.appendChild(svgEl('polygon',{
-      points:'0,-14 14,10 -14,10',
+      points:'0,-16 16,11 -16,11',
       fill:col, opacity:op,
       stroke: p===near ? '#ffffff' : '#0b0f14',
       'stroke-width': p===near ? 2.5 : 1.2,
       transform:'translate('+c.x+','+c.y+') rotate('+(b+180)+')'
     }));
-    // Üçgenin içinde heading (yön)
+    // Üçgenin içinde heading (yön): üçgenin ağırlık merkezine, simetrik
+    const cr=b+180;
+    const tx=c.x-2.67*Math.sin(toRad(cr)), ty=c.y+2.67*Math.cos(toRad(cr));
     g.appendChild(svgEl('text',{
-      x:c.x, y:c.y+1, 'text-anchor':'middle', 'dominant-baseline':'middle',
-      'font-size':10, 'font-weight':700, fill:'#ffffff', stroke:'#0b0f14', 'stroke-width':2.2,
+      x:tx, y:ty, 'text-anchor':'middle', 'dominant-baseline':'middle',
+      'font-size':9, 'font-weight':700, fill:'#ffffff', stroke:'#0b0f14', 'stroke-width':2.2,
       'paint-order':'stroke', opacity:op
     }, pad3(b)));
     // Üçgenin dışında yalnızca mesafe, üçgen renginde
