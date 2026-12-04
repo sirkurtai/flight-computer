@@ -478,12 +478,22 @@ function drawDial(){
     const a=polar(sim.hdg,224), b=polar(sim.hdg,248);
     g.appendChild(svgEl('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#ef4444','stroke-width':5,'stroke-linecap':'round'}));
   }
+  // Hedef göstergesi: hedef CP'ye giden yön (kesik mavi çizgi)
+  if(sim){
+    const tg=nextTarget();
+    if(tg && tg.kind==='cp'){
+      const b=brg(sim,tg);
+      const a=polar(b,222), c=polar(b,248);
+      g.appendChild(svgEl('line',{x1:a.x,y1:a.y,x2:c.x,y2:c.y,stroke:BRIGHT_CP,'stroke-width':3,'stroke-dasharray':'6 4'}));
+    }
+  }
   const near=nearestAlt();
   const tgt = sim ? nextTarget() : (state.cps[0] || state.arr || null);
+  const afterCp = state.cps[(sim ? sim.nextIdx : 0) + 1];
   allPts().forEach(p=>{
     if(!sim && p===state.dep) return;
-    // Pusulada yalnızca öncelikli noktalar: hedef nokta ve en yakın acil meydan.
-    if(p!==tgt && p!==near) return;
+    // Pusulada öncelikli noktalar: hedef CP, en yakın acil meydan ve hedeften sonraki CP (silik).
+    if(p!==tgt && p!==near && p!==afterCp) return;
     const b=brg(ref,p), d=distNm(ref,p);
     let col=KIND[p.kind].color, op=1;
     if(p.kind==='cp'){
@@ -681,6 +691,7 @@ function simTick(ts){
   if(sim && sim.follow) state.center={lat:sim.lat, lon:sim.lon};
   scheduleDraw();
   updateSimUI();
+  updateHud();
   simRaf=requestAnimationFrame(simTick);
 }
 function togglePlay(){
@@ -844,10 +855,20 @@ function updateHud(){
   const L=legs();
   let h='<div>Ekle: <b>'+KIND[mode].label+'</b>, haritaya dokunun</div>';
   h+='<div>Yakınlaştırma '+state.zoom+'  ·  '+(L.length ? 'Rota '+totalNm().toFixed(1)+' nm' : 'Rota yok')+'</div>';
-  if(sim) h+='<div>Uçak HDG '+pad3(sim.hdg)+'°  ·  '+sim.kts+' kt</div>';
+  if(sim){
+    h+='<div>Uçak HDG '+pad3(sim.hdg)+'°  ·  '+sim.kts+' kt</div>';
+    const tg=nextTarget();
+    if(tg){
+      const b=brg(sim,tg);
+      const diff=Math.round(((b-sim.hdg)%360+540)%360-180);
+      const turn = diff===0 ? 'düz devam' : (diff>0 ? '<b>'+Math.abs(diff)+'° SAĞA</b> dön' : '<b>'+Math.abs(diff)+'° SOLA</b> dön');
+      h+='<div>'+esc(labelFor(tg))+' için baş '+pad3(b)+'° · '+turn+'</div>';
+    }
+  }
   if(satFailed) h+='<div class="sat">Uydu karoları yüklenemedi; yer benzeri doku gösteriliyor.</div>';
   $('hud').innerHTML=h;
 }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function syncCenterField(){
   $('center').value=state.center.lat.toFixed(4)+', '+state.center.lon.toFixed(4);
 }
