@@ -99,7 +99,7 @@ input:disabled,select:disabled{opacity:.45}
   </div>
 
   <div class="panel">
-  <h1>Seyrüsefer Planlayıcı <span style="font-size:12px;color:var(--muted);font-weight:500">sürüm 2026-12-04 22:42</span></h1>
+  <h1>Seyrüsefer Planlayıcı <span style="font-size:12px;color:var(--muted);font-weight:500">sürüm 2026-12-04 22:50</span></h1>
   <details class="card" open>
     <summary>Nokta ekle ve harita</summary>
     <div class="bar" id="modes" role="group" aria-label="Eklenecek nokta türü"></div>
@@ -371,10 +371,12 @@ function getTile(z,x,y){
 const wrap=$('map'), cv=$('cv'), ctx=cv.getContext('2d');
 const dpr=Math.min(window.devicePixelRatio||1,2);
 let D=0, raf=0;
+let zoomK=1;   // pusula büyütme (1, 2, 3); tuval içeriği bu oranda ölçeklenir
 
 function sizeCanvas(){
-  D=wrap.clientWidth;
-  cv.width=Math.round(D*dpr); cv.height=Math.round(D*dpr);
+  const css=wrap.clientWidth;
+  D=css/zoomK;
+  cv.width=Math.round(css*dpr); cv.height=Math.round(css*dpr);
   scheduleDraw();
 }
 new ResizeObserver(sizeCanvas).observe(wrap);
@@ -423,7 +425,7 @@ function draw(){
   if(!D) return;
   const Z=state.zoom, n=Math.pow(2,Z);
   const c=centerWorld(), ox=c.x-D/2, oy=c.y-D/2;
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.setTransform(dpr*zoomK,0,0,dpr*zoomK,0,0);
   ctx.clearRect(0,0,D,D);
   // Uçak yukarıda: harita, uçağın yönünün tersine döner
   const hr = sim ? toRad(sim.hdg) : 0;
@@ -492,6 +494,15 @@ function draw(){
 }
 
 /* ---------- Pusula kadranı: yalnızca öncelikli noktalar ---------- */
+// Pusulanın merkezinden verilen yöne, ekran kenarına kadar olan uzaklık (dial birimi)
+function viewUnits(relDeg){
+  const r=$('dial').getBoundingClientRect();
+  const k=r.width/500, cx=r.left+r.width/2, cy=r.top+r.height/2;
+  const th=toRad(relDeg), sx=Math.sin(th), sy=-Math.cos(th);
+  const M=44, W=window.innerWidth, H=window.innerHeight;
+  const lim=(sv,c,lo,hi)=> Math.abs(sv)<1e-9 ? Infinity : (sv>0 ? (hi-c)/(sv*k) : (lo-c)/(sv*k));
+  return Math.min(lim(sx,cx,M,W-M), lim(sy,cy,M,H-M));
+}
 function polar(deg,R){ return {x:250+R*Math.sin(toRad(deg)), y:250-R*Math.cos(toRad(deg))}; }
 function svgEl(tag,attrs,text){
   const el=document.createElementNS(NS,tag);
@@ -523,8 +534,10 @@ function drawDial(){
   if(!ref) return;
   // Uçağın anlık yönü (kırmızı çizgi)
   if(sim){
-    const a=polar(0,224), b=polar(0,248);
-    g.appendChild(svgEl('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#ef4444','stroke-width':5,'stroke-linecap':'round'}));
+    const Rb=Math.max(60, Math.min(236, viewUnits(0)-10));
+    const hp=polar(0,Rb);
+    g.appendChild(svgEl('rect',{x:hp.x-24,y:hp.y-10,width:48,height:20,rx:10,fill:'#ef4444',stroke:'#0b0f14','stroke-width':1.5}));
+    g.appendChild(svgEl('text',{x:hp.x,y:hp.y,'text-anchor':'middle','dominant-baseline':'middle','font-size':12,'font-weight':700,fill:'#ffffff'}, pad3(sim.hdg)));
   }
   // Hedef CP yönü (kesik mavi çizgi)
   if(sim){
@@ -550,7 +563,13 @@ function drawDial(){
     const b=brg(ref,p), d=distNm(ref,p);
     const col = (p===tgt && p.kind==='cp') ? BRIGHT_CP : KIND[p.kind].color;
     const op = faded ? 0.35 : 1;
-    const c=polar(rel(b),208);
+    const Rt=Math.min(208, viewUnits(rel(b))-52);   // uç ekranın içinde kalsın, işaret şeklinden uzak dursun
+    const clamped = Rt < 208;
+    const c=polar(rel(b),Math.max(40,Rt));
+    if(clamped){
+      const p0=polar(rel(b),30);
+      g.appendChild(svgEl('line',{x1:p0.x,y1:p0.y,x2:c.x,y2:c.y,stroke:col,'stroke-width':2,'stroke-dasharray':'5 4',opacity:op}));
+    }
     // Üçgen: uç siyah halkadaki bearing'i gösterir, düz taban merkeze bakar
     g.appendChild(svgEl('polygon',{
       points:'0,-16 16,11 -16,11',
@@ -569,7 +588,7 @@ function drawDial(){
     }, pad3(b)));
     // Üçgenin dışında yalnızca mesafe, üçgen renginde
     // Mesafe yazısı üçgenin tabanına paralel; okunabilirlik için hiçbir zaman ters çevrilmez
-    const lp=polar(rel(b),158);
+    const lp=polar(rel(b), clamped ? Math.max(60, Math.min(158, Rt-34)) : 158);
     let ta = ((cr % 360) + 360) % 360;
     if(ta>90 && ta<270) ta -= 180;
     g.appendChild(svgEl('text',{
@@ -581,7 +600,7 @@ function drawDial(){
   });
   if(near){
     const b=brg(ref,near);
-    const tp=polar(rel(b),208);
+    const tp=polar(rel(b),Math.max(40,Math.min(208, viewUnits(rel(b))-52)));
     g.appendChild(svgEl('circle',{cx:tp.x,cy:tp.y,r:20,fill:'none',stroke:'#fca5a5','stroke-width':2.5,'stroke-dasharray':'3 3'}));
   }
 }
@@ -617,7 +636,7 @@ cv.addEventListener('pointerdown',e=>{
   const rc=cv.getBoundingClientRect();
   let onPlane=false;
   if(sim){
-    const q=planeScreenPos(), lx=e.clientX-rc.left, ly=e.clientY-rc.top;
+    const q=planeScreenPos(), lx=(e.clientX-rc.left)/zoomK, ly=(e.clientY-rc.top)/zoomK;
     onPlane = Math.hypot(lx-q.x, ly-q.y) < 24;
   }
   drag={sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, plane:onPlane};
@@ -629,7 +648,7 @@ cv.addEventListener('pointermove',e=>{
   drag.moved=true; drag.lx=e.clientX; drag.ly=e.clientY;
   if(drag.plane && sim){
     const rc=cv.getBoundingClientRect();
-    const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
+    const p=screenToLatLon((e.clientX-rc.left)/zoomK, (e.clientY-rc.top)/zoomK);
     sim.lat=p.lat; sim.lon=p.lon;
     if(sim.follow) state.center={lat:sim.lat, lon:sim.lon};
     updateSimUI();
@@ -645,7 +664,7 @@ cv.addEventListener('pointerup',e=>{
   if(!was.moved){
     if(!was.plane){
       const rc=cv.getBoundingClientRect();
-      const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
+      const p=screenToLatLon((e.clientX-rc.left)/zoomK, (e.clientY-rc.top)/zoomK);
       place(p.lat,p.lon);
     }
   }else{
@@ -1192,6 +1211,7 @@ document.querySelectorAll('.zoomBtn').forEach(btn=>btn.addEventListener('click',
   const dy = z>1 ? (window.innerHeight/2 - (r.top + r.height/2)) : 0;
   w.style.setProperty('--dy', dy+'px');
   w.style.setProperty('--z', z);
+  zoomK=z; sizeCanvas();
   document.querySelectorAll('.zoomBtn').forEach(x=>x.setAttribute('aria-pressed', String(x===btn)));
 }));
 
