@@ -134,7 +134,7 @@ input:disabled,select:disabled{opacity:.45}
     </div>
     <div class="readout">
       <div class="big" id="simRead">Uçak yok. "Uçağı başlat" ile ekleyin.</div>
-      <div id="simNext"></div>
+      <div class="big" id="simNext"></div>
       <div id="simNear"></div>
     </div>
     <p class="note">Uçağı haritada parmakla sürükleyerek konumunu değiştirebilirsiniz. Pusulada kırmızı çizgi uçağın anlık yönünü, renkli üçgenler noktaların uçaktan görünen yönünü gösterir.</p>
@@ -474,9 +474,11 @@ function drawDial(){
     g.appendChild(svgEl('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#ef4444','stroke-width':5,'stroke-linecap':'round'}));
   }
   const near=nearestAlt();
+  const tgt = sim ? nextTarget() : (state.cps[0] || state.arr || null);
   allPts().forEach(p=>{
     if(!sim && p===state.dep) return;
-    if(p.kind==='alt' && !altVisible(p,near)) return;
+    // Pusulada yalnızca öncelikli noktalar: hedef nokta ve en yakın acil meydan.
+    if(p!==tgt && p!==near) return;
     const b=brg(ref,p), d=distNm(ref,p);
     let col=KIND[p.kind].color, op=1;
     if(p.kind==='cp'){
@@ -716,9 +718,14 @@ function updateSimUI(){
   $('simSpdVal').textContent = sim.kts+' kt';
   $('simRead').textContent = 'HDG '+pad3(sim.hdg)+'°  ·  GS '+sim.kts+' kt  ·  '+fmtCoord(sim.lat,sim.lon);
   const t=nextTarget();
-  $('simNext').textContent = t
-    ? 'Sıradaki: '+labelFor(t)+'  ·  '+pad3(brg(sim,t))+'°  ·  '+distNm(sim,t).toFixed(1)+' nm'
-    : (sim.arrived ? 'Varışa ulaşıldı' : 'Hedef yok');
+  if(t){
+    const b=brg(sim,t), d=distNm(sim,t);
+    const diff=Math.round(((b-sim.hdg)%360+540)%360-180);
+    const turn = diff===0 ? 'doğrultuda' : (diff>0 ? Math.abs(diff)+'° sağa' : Math.abs(diff)+'° sola');
+    $('simNext').textContent = 'Hedef '+labelFor(t)+': gidilecek baş '+pad3(b)+'°  ·  '+d.toFixed(1)+' nm  ·  '+turn;
+  } else {
+    $('simNext').textContent = sim.arrived ? 'Varışa ulaşıldı' : 'Hedef yok';
+  }
   const near=nearestAlt();
   $('simNear').textContent = near
     ? 'En yakın acil meydan: '+near.name+'  ·  '+pad3(brg(sim,near))+'°  ·  '+distNm(sim,near).toFixed(1)+' nm'
