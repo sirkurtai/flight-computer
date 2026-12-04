@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · NAV (Stage 8)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; --blue:#1e6fff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:12px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px;
+    padding:10px; font-size:14px; }
+  input, select { background:#111; color:var(--white); border:1px solid #333; border-radius:8px; padding:8px; font-size:15px; width:100%; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row > * { flex:1; }
+  canvas { width:100%; aspect-ratio:1; border:2px solid var(--orange); border-radius:8px; margin-top:12px; background:#000; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .tile { border:1px solid var(--orange); border-radius:6px; padding:6px; }
+  .tile h4 { margin:0; font-size:10px; color:var(--orange); font-weight:600; letter-spacing:.4px; }
+  .tile .v { font-size:20px; font-weight:700; }
+  .tile .s { font-size:10px; color:var(--dim); }
+  ul { list-style:none; padding:0; margin:10px 0 0; }
+  li { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222; padding:8px 0; font-size:14px; }
+  li.on { color:var(--orange); }
+  .status { font-size:12px; color:var(--dim); margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NAV · Stage 8</h1>
+  <div class="row">
+    <button id="start">Konumu başlat (izin iste)</button>
+    <button id="addHere">Buraya WP ekle</button>
+  </div>
+
+  <div class="row">
+    <input id="wpLat" inputmode="decimal" placeholder="Enlem (örn. 32,8872)">
+    <input id="wpLon" inputmode="decimal" placeholder="Boylam (örn. 13,1913)">
+  </div>
+  <div class="row"><button id="addManual">Koordinatla WP ekle</button><button id="clear">Tümünü sil</button></div>
+
+  <ul id="list"></ul>
+
+  <canvas id="map" width="400" height="400"></canvas>
+
+  <div class="grid">
+    <div class="tile"><h4>HEDEF</h4><div class="v" id="tgt">—</div><div class="s" id="tgt-s">WP seçin</div></div>
+    <div class="tile"><h4>MESAFE (NM)</h4><div class="v" id="dist">—</div><div class="s">büyük daire</div></div>
+    <div class="tile"><h4>BRG (°)</h4><div class="v" id="brg">—</div><div class="s">gerçek</div></div>
+    <div class="tile"><h4>DTK (°)</h4><div class="v" id="dtk">—</div><div class="s">hedef yolu</div></div>
+    <div class="tile"><h4>GS (kt)</h4><div class="v" id="gs">—</div><div class="s">GPS</div></div>
+    <div class="tile"><h4>ETE</h4><div class="v" id="ete">—</div><div class="s">dk</div></div>
+    <div class="tile"><h4>ETA (L)</h4><div class="v" id="eta">—</div><div class="s">yerel</div></div>
+    <div class="tile"><h4>ETA (Z)</h4><div class="v" id="etaz">—</div><div class="s">UTC</div></div>
+  </div>
+
+  <div class="status">
+    Durum: <span id="status">henüz denenmedi</span><br>
+    Harita altlığı (karo) bu aşamada yok; çizim yalnızca konumu ve waypoint'leri gösterir. Çevrim dışı harita Stage 11'de.
+  </div>
+</main>
+
+<script src="src/probe.js"></script>
+<script src="src/gps.js"></script>
+<script src="src/nav.js"></script>
+<script>
+(function () {
+  var KEY = 'fc-nav-waypoints-v1';
+  var st = { started: false, pos: null, posAt: null, gs: null, active: -1, wps: [] };
+  try { st.wps = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { st.wps = []; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st.wps)); } catch (e) {} }
+
+  function set(id, t) { document.getElementById(id).textContent = t; }
+  function fmt(v, d) { return v == null ? '—' : v.toFixed(d); }
+  function parseNum(id) {
+    var v = parseFloat(document.getElementById(id).value.replace(',', '.'));
+    return isFinite(v) ? v : null;
+  }
+
+  function onPos(pos) {
+    var v = FCGps.fromPosition(pos);
+    if (v.latitude == null || v.longitude == null) return;
+    st.pos = { lat: v.latitude, lon: v.longitude };
+    st.gs = v.groundSpeedKt;
+    st.posAt = Date.now();
+  }
+
+  function renderList() {
+    var ul = document.getElementById('list');
+    ul.innerHTML = '';
+    st.wps.forEach(function (w, i) {
+      var li = document.createElement('li');
+      if (i === st.active) li.className = 'on';
+      li.innerHTML = '<span>WP' + (i + 1) + ' · ' + w.lat.toFixed(4) + ', ' + w.lon.toFixed(4) + '</span>';
+      var b = document.createElement('button');
+      b.textContent = i === st.active ? 'Seçili' : 'Seç';
+      b.addEventListener('click', function () { st.active = i; renderList(); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+  }
+
+  function addWp(lat, lon) {
+    if (lat == null || lon == null) return;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    st.wps.push({ lat: lat, lon: lon });
+    if (st.active < 0) st.active = 0;
+    save(); renderList();
+  }
+
+  document.getElementById('start').addEventListener('click', function () {
+    if (!navigator.geolocation) return;
+    st.started = true;
+    navigator.geolocation.watchPosition(onPos, function () {}, { enableHighAccuracy: true, maximumAge: 0 });
+  });
+  document.getElementById('addHere').addEventListener('click', function () {
+    if (st.pos) addWp(st.pos.lat, st.pos.lon);
+  });
+  document.getElementById('addManual').addEventListener('click', function () {
+    addWp(parseNum('wpLat'), parseNum('wpLon'));
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    st.wps = []; st.active = -1; save(); renderList();
+  });
+
+  function drawMap() {
+    var c = document.getElementById('map'), g = c.getContext('2d');
+    var W = c.width, H = c.height;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    var pts = st.wps.slice();
+    if (st.pos) pts.push(st.pos);
+    if (pts.length === 0) return;
+    var minLat = Math.min.apply(null, pts.map(function (p) { return p.lat; }));
+    var maxLat = Math.max.apply(null, pts.map(function (p) { return p.lat; }));
+    var minLon = Math.min.apply(null, pts.map(function (p) { return p.lon; }));
+    var maxLon = Math.max.apply(null, pts.map(function (p) { return p.lon; }));
+    var span = Math.max(maxLat - minLat, maxLon - minLon, 0.01) * 1.3;
+    var cLat = (maxLat + minLat) / 2, cLon = (maxLon + minLon) / 2;
+    function xy(p) {
+      return [W / 2 + (p.lon - cLon) / span * W, H / 2 - (p.lat - cLat) / span * H];
+    }
+    // north-up: N is at the top
+    g.fillStyle = '#ff8c1a'; g.font = '12px sans-serif'; g.fillText('N ↑', 8, 16);
+    st.wps.forEach(function (w, i) {
+      var q = xy(w);
+      g.strokeStyle = i === st.active ? '#ff8c1a' : '#8a8a8a';
+      g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 6, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#fff'; g.fillText('WP' + (i + 1), q[0] + 8, q[1] - 8);
+    });
+    if (st.active >= 0 && st.pos) {
+      var a = xy(st.pos), b = xy(st.wps[st.active]);
+      g.strokeStyle = '#1e6fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    }
+    if (st.pos) {
+      var p = xy(st.pos);
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(p[0], p[1], 5, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  function render() {
+    var now = Date.now();
+    var status = FCProbe.sensorStatus({ supported: !!navigator.geolocation, permission: 'granted',
+      started: st.started, lastEventAt: st.posAt, now: now });
+    set('status', status);
+    var live = status === FCProbe.STATUS.OK && st.pos;
+    var tgt = st.active >= 0 ? st.wps[st.active] : null;
+    if (live && tgt) {
+      var prev = st.active > 0 ? st.wps[st.active - 1] : st.pos;
+      var d = FCNav.distanceNm(st.pos, tgt);
+      var b = FCNav.bearingDeg(st.pos, tgt);
+      var dtk = FCNav.desiredTrackDeg(prev, tgt);
+      var eteH = FCNav.eteHours(d, st.gs);
+      var eta = eteH == null ? null : FCNav.etaFrom(now, eteH);
+      set('tgt', 'WP' + (st.active + 1));
+      set('tgt-s', tgt.lat.toFixed(4) + ', ' + tgt.lon.toFixed(4));
+      set('dist', fmt(d, 1));
+      set('brg', fmt(b, 0));
+      set('dtk', fmt(dtk, 0));
+      set('ete', eteH == null ? '—' : Math.round(eteH * 60).toString());
+      set('eta', eta ? eta.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
+      set('etaz', eta ? eta.toISOString().substr(11, 5) : '—');
+    } else {
+      ['tgt', 'dist', 'brg', 'dtk', 'ete', 'eta', 'etaz'].forEach(function (id) { set(id, '—'); });
+      set('tgt', tgt ? 'WP' + (st.active + 1) : '—');
+      set('tgt-s', live ? 'hedef seçin' : 'konum yok');
+    }
+    set('gs', live && st.gs != null ? fmt(st.gs, 0) : '—');
+    drawMap();
+  }
+
+  renderList();
+  setInterval(render, 500);
+  render();
+})();
+</script>
+</body>
+</html>
