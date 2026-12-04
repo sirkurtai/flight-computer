@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Uçuş Bilgisayarı">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<title>Uçuş Bilgisayarı · Stage 1</title>
+<style>
+  body { margin: 0; background: #000; color: #e5e7eb; font: 15px -apple-system, system-ui, sans-serif; padding: 16px; }
+  h1 { font-size: 18px; margin: 4px 0 2px; color: #ff9500; }
+  .muted { color: #9ca3af; font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  button { font: inherit; padding: 10px 14px; border-radius: 10px; border: 1px solid #ff9500; background: #111; color: #ff9500; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #222; vertical-align: top; }
+  td.ok { color: #34d399; }
+  td.bad { color: #f87171; }
+  .warn { color: #fbbf24; font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Uçuş Bilgisayarı · Stage 1</h1>
+<p class="muted">Bu sayfa yalnızca sensör erişimini ölçer. Veri yoksa "veri yok" yazar, sahte değer göstermez. Gösterilen değerler canlı değilse "veri kesildi" olarak işaretlenir.</p>
+<div class="row">
+  <button id="start">Sensörleri başlat (izin iste)</button>
+  <button id="export">Tanılama dosyasını indir</button>
+</div>
+<p id="secure" class="muted"></p>
+<table>
+  <thead><tr><th>Sensör</th><th>Durum</th><th>Son değer</th><th>Son olay · sayı</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p class="warn">Barometre: web API bulunmuyorsa bu satır "desteklenmiyor" gösterir. Bu, sensörün olmadığı anlamına gelmez, yalnızca web tarayıcısının erişemediği anlamına gelir.</p>
+<script src="src/probe.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
