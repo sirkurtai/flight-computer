@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · PFD (Stage 7)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; --blue:#1e6fff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:12px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  .row { display:flex; gap:8px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px;
+    padding:10px; font-size:14px; flex:1; }
+  .ai { position:relative; width:100%; aspect-ratio:1.4; border:2px solid var(--orange); border-radius:8px; overflow:hidden; margin-top:12px; }
+  .ai svg { width:100%; height:100%; display:block; }
+  .grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:12px; }
+  .tile { border:1px solid var(--orange); border-radius:6px; padding:6px; }
+  .tile h4 { margin:0; font-size:10px; color:var(--orange); font-weight:600; letter-spacing:.4px; }
+  .tile .v { font-size:20px; font-weight:700; }
+  .tile .s { font-size:10px; color:var(--dim); }
+  .status { font-size:12px; color:var(--dim); margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PFD · Stage 7</h1>
+  <div class="row">
+    <button id="start">Sensörleri başlat (izin iste)</button>
+    <button id="cal">Kalibre et (şu an = 0)</button>
+  </div>
+
+  <div class="ai">
+    <svg viewBox="0 0 300 210" preserveAspectRatio="xMidYMid slice">
+      <g id="horizon">
+        <rect x="-300" y="-600" width="900" height="1000" fill="#0b2540"/>
+        <rect x="-300" y="105" width="900" height="1000" fill="#3b2a10"/>
+        <line x1="-300" y1="105" x2="600" y2="105" stroke="#fff" stroke-width="2"/>
+      </g>
+      <g stroke="#fff" stroke-width="2">
+        <line x1="120" y1="105" x2="180" y2="105"/>
+        <line x1="150" y1="75" x2="150" y2="105" stroke="none"/>
+      </g>
+      <path d="M150 90 L150 120" stroke="#ff8c1a" stroke-width="3"/>
+      <path d="M130 105 L150 105 L150 118" fill="none" stroke="#ff8c1a" stroke-width="3"/>
+    </svg>
+  </div>
+
+  <div class="grid">
+    <div class="tile"><h4>GS kt</h4><div class="v" id="gs">—</div><div class="s" id="gs-s">konum yok</div></div>
+    <div class="tile"><h4>TRK °</h4><div class="v" id="trk">—</div><div class="s">hareket gerekli</div></div>
+    <div class="tile"><h4>HDG °</h4><div class="v" id="hdg">—</div><div class="s">pusula</div></div>
+    <div class="tile"><h4>PITCH °</h4><div class="v" id="pitch">—</div><div class="s">kalibre</div></div>
+    <div class="tile"><h4>ROLL °</h4><div class="v" id="roll">—</div><div class="s">kalibre</div></div>
+    <div class="tile"><h4>G</h4><div class="v" id="g">—</div><div class="s">ivmeölçer</div></div>
+    <div class="tile"><h4>BARO ft</h4><div class="v">—</div><div class="s">barometre yok</div></div>
+    <div class="tile"><h4>GPS ALT ft</h4><div class="v" id="galt">—</div><div class="s">GPS</div></div>
+    <div class="tile"><h4>VSI ft/min</h4><div class="v">—</div><div class="s">barometre yok</div></div>
+  </div>
+
+  <div class="status">
+    Yapay ufuk, sensör verisi geldiğinde çizilir. Veri kesilirse değerler gizlenir. Bu ekran bir sertifikalı gösterge değildir ve yalnızca yardımcı amaçlıdır.<br>
+    Durum: <span id="status">henüz denenmedi</span>
+  </div>
+</main>
+
+<script src="src/probe.js"></script>
+<script src="src/pfd.js"></script>
+<script src="src/gps.js"></script>
+<script src="src/hsi.js"></script>
+<script>
+(function () {
+  var st = { started: false, ori: null, oriAt: null, motion: null, motAt: null, gps: null, gpsAt: null,
+    betaOff: 0, gammaOff: 0, permission: 'granted' };
+  var supported = typeof window.DeviceOrientationEvent !== 'undefined';
+  if (supported && typeof DeviceOrientationEvent.requestPermission === 'function') st.permission = 'prompt';
+
+  function onOri(e) {
+    st.ori = { beta: e.beta, gamma: e.gamma, heading: FCHsi.headingFromOrientation(e) };
+    st.oriAt = Date.now();
+  }
+  function onMotion(e) {
+    st.motion = e.accelerationIncludingGravity;
+    st.motAt = Date.now();
+  }
+  function onPos(pos) {
+    st.gps = FCGps.fromPosition(pos);
+    st.gpsAt = Date.now();
+  }
+
+  document.getElementById('start').addEventListener('click', function () {
+    // iOS: both permissions are requested directly inside the tap handler.
+    var asks = [];
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      asks.push(DeviceOrientationEvent.requestPermission());
+    }
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      asks.push(DeviceMotionEvent.requestPermission());
+    }
+    Promise.all(asks).then(function (res) {
+      var denied = res.some(function (r) { return r !== 'granted'; });
+      st.permission = denied ? 'denied' : 'granted';
+      if (denied) return;
+      st.started = true;
+      window.addEventListener('deviceorientation', onOri);
+      window.addEventListener('devicemotion', onMotion);
+      if (navigator.geolocation) {
+        navigator.geolocation.watchPosition(onPos, function () {}, { enableHighAccuracy: true, maximumAge: 0 });
+      }
+    }).catch(function () {
+      st.permission = 'denied';
+    });
+    if (asks.length === 0) {
+      st.started = true;
+      window.addEventListener('deviceorientation', onOri);
+      window.addEventListener('devicemotion', onMotion);
+    }
+  });
+
+  document.getElementById('cal').addEventListener('click', function () {
+    if (st.ori && st.ori.beta != null) { st.betaOff = st.ori.beta; st.gammaOff = st.ori.gamma; }
+  });
+
+  function set(id, txt) { document.getElementById(id).textContent = txt; }
+  function fmt(v, d) { return v == null ? '—' : v.toFixed(d); }
+
+  function render() {
+    var now = Date.now();
+    var status = FCProbe.sensorStatus({ supported: supported, permission: st.permission,
+      started: st.started, lastEventAt: st.oriAt, now: now });
+    set('status', status);
+    var live = status === FCProbe.STATUS.OK && st.ori;
+
+    var pitch = live ? FCPfd.pitchDeg(st.ori.beta, st.betaOff) : null;
+    var roll = live ? FCPfd.rollDeg(st.ori.gamma, st.gammaOff) : null;
+    set('pitch', fmt(pitch, 0));
+    set('roll', fmt(roll, 0));
+    set('hdg', live && st.ori.heading ? fmt(st.ori.heading.value, 0) : '—');
+
+    var motionLive = st.motAt && now - st.motAt < 3000;
+    set('g', motionLive ? fmt(FCPfd.gForce(st.motion), 2) : '—');
+
+    var gpsLive = st.gpsAt && now - st.gpsAt < 3000 && st.gps;
+    set('gs', gpsLive ? fmt(st.gps.groundSpeedKt, 0) : '—');
+    set('gs-s', gpsLive ? (st.gps.groundSpeedKt == null ? 'hız sağlanmadı' : 'GPS') : 'konum yok');
+    set('trk', gpsLive ? fmt(st.gps.trackDeg, 0) : '—');
+    set('galt', gpsLive ? fmt(st.gps.gpsAltitudeFt, 0) : '—');
+
+    var t = pitch != null && roll != null ? FCPfd.horizonTransform(pitch, roll, 210) : null;
+    if (t) {
+      document.getElementById('horizon').setAttribute('transform',
+        'translate(0 ' + t.shiftPx.toFixed(1) + ') rotate(' + t.rotateDeg.toFixed(1) + ' 150 105)');
+    }
+  }
+
+  setInterval(render, 300);
+  render();
+})();
+</script>
+</body>
+</html>
