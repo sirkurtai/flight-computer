@@ -189,7 +189,7 @@ const KIND = {
   dep: {label:'Kalkış pisti', color:'#22c55e', def:'Kalkış pisti'},
   cp:  {label:'Check point',  color:'#3b82f6', def:'CP'},
   arr: {label:'Varış',        color:'#ef4444', def:'Varış'},
-  alt: {label:'Acil meydan',  color:'#facc15', def:'Acil meydan'}
+  alt: {label:'Acil meydan',  color:'#fca5a5', def:'Acil meydan'}
 };
 const MODE_ORDER = ['dep','cp','arr','alt'];
 const STORE_KEY = 'seyrusefer-v2';
@@ -447,7 +447,7 @@ function draw(){
   if(sim && near){
     const a=P(near), s=P(sim);
     ctx.save(); ctx.setLineDash([2,4]);
-    strokePath([s,a],'#fef08a',2);
+    strokePath([s,a],'#fca5a5',2);
     ctx.restore();
   }
 
@@ -567,7 +567,7 @@ function drawDial(){
   if(near){
     const b=brg(ref,near);
     const tp=polar(rel(b),262);
-    g.appendChild(svgEl('circle',{cx:tp.x,cy:tp.y,r:20,fill:'none',stroke:'#fef08a','stroke-width':2.5,'stroke-dasharray':'3 3'}));
+    g.appendChild(svgEl('circle',{cx:tp.x,cy:tp.y,r:20,fill:'none',stroke:'#fca5a5','stroke-width':2.5,'stroke-dasharray':'3 3'}));
   }
 }
 
