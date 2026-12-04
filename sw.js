@@ -1,4 +1,4 @@
-const CACHE = 'fc-v3';
+const CACHE = 'fc-v4';
 const SHELL = [
   './',
   './index.html',
@@ -39,6 +39,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Seyrüsefer sayfası her zaman ağdan gelsin; önbellekte eski kopya kalmasın.
+  if (url.pathname.includes('/seyrusefer/')) return;
   e.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
