@@ -1,4 +1,4 @@
-const CACHE = 'fc-v2';
+const CACHE = 'fc-v3';
 const SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   './nav.html',
   './e6b.html',
   './log.html',
+  './tests.html',
   './manifest.json',
   './src/probe.js',
   './src/app.js',

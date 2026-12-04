@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · Test Merkezi</title>
+<style>
+  :root { --orange:#ff8c1a; --dim:#8a8a8a; --ok:#34c759; --bad:#ff3b30; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#000; color:#fff; font-family:-apple-system, system-ui, Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:12px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 4px; }
+  h2 { font-size:14px; color:var(--orange); margin:20px 0 6px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px; padding:10px; font-size:14px; }
+  button.full { width:100%; }
+  .item { border-bottom:1px solid #222; padding:8px 0; font-size:14px; }
+  .item .name { display:flex; justify-content:space-between; gap:8px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .na { color:var(--dim); }
+  .live { background:#111; border-radius:8px; padding:8px; font-size:14px; line-height:1.6; margin-top:8px; }
+  .btns { display:flex; gap:6px; margin-top:6px; }
+  .btns button { flex:1; padding:6px; }
+  .detail { font-size:11px; color:var(--dim); margin-top:2px; }
+  a { color:var(--orange); }
+  ul.links { list-style:none; padding:0; margin:0; }
+  ul.links li { padding:8px 0; border-bottom:1px solid #222; }
+  #summary { font-size:15px; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Test Merkezi</h1>
+  <div id="summary" class="na">Henüz çalıştırılmadı</div>
+
+  <h2>1. OTOMATİK TESTLER</h2>
+  <button class="full" id="runAuto">Otomatik testleri çalıştır</button>
+  <div id="auto"></div>
+
+  <h2>2. CANLI SENSÖRLER</h2>
+  <button class="full" id="startSensors">Sensörleri başlat (izin iste)</button>
+  <div class="live" id="live">Başlatılmadı</div>
+
+  <h2>3. ELLE KONTROLLER (telefonda)</h2>
+  <div id="manual"></div>
+  <button class="full" id="copy" style="margin-top:10px">Sonuç özetini kopyala</button>
+
+  <h2>4. SAYFALAR</h2>
+  <ul class="links">
+    <li><a href="hsi.html">HSI · pusula</a></li>
+    <li><a href="gps.html">GPS</a></li>
+    <li><a href="baro.html">Barometre / altimetre</a></li>
+    <li><a href="pfd.html">PFD · yapay ufuk</a></li>
+    <li><a href="nav.html">NAV</a></li>
+    <li><a href="e6b.html">E6B</a></li>
+    <li><a href="log.html">LOG · uçuş kaydı</a></li>
+    <li><a href="index.html">Sensör erişim tanılaması</a></li>
+  </ul>
+</main>
+
+<script src="src/probe.js"></script>
+<script src="src/hsi.js"></script>
+<script src="src/gps.js"></script>
+<script src="src/baro.js"></script>
+<script src="src/pfd.js"></script>
+<script src="src/nav.js"></script>
+<script src="src/e6b.js"></script>
+<script src="src/log.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'fc-manual-results-v1';
+  var autoResults = {};
+
+  function near(a, b, tol) { return a != null && Math.abs(a - b) <= tol; }
+
+  var AUTO = [
+    ['Barometre: 1013,25 hPa = 0 ft', function () { return near(FCBaro.pressureAltitudeFt(1013.25), 0, 1); }],
+    ['Barometre: 898,76 hPa ≈ 3281 ft', function () { return near(FCBaro.pressureAltitudeFt(898.76), 3281, 30); }],
+    ['Barometre: QNH 8 hPa farkı ≈ 220 ft', function () { return near(FCBaro.indicatedAltitudeFt(1000, 1008), 220, 5); }],
+    ['NAV: 1° enlem ≈ 60 NM', function () { return near(FCNav.distanceNm({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 60.04, 0.1); }],
+    ['NAV: kuzey başlık 0°, doğu 90°', function () {
+      return near(FCNav.bearingDeg({ lat: 0, lon: 0 }, { lat: 1, lon: 0 }), 0, 0.01) &&
+             near(FCNav.bearingDeg({ lat: 0, lon: 0 }, { lat: 0, lon: 1 }), 90, 0.01); }],
+    ['E6B: yan rüzgâr HDG 348,5°', function () { var r = FCE6B.windTriangle(0, 100, 270, 20); return r && near(r.heading, 348.46, 0.05); }],
+    ['E6B: yoğunluk irtifası 1200 ft', function () { return near(FCE6B.densityAltitudeFt(0, 25), 1200, 0.01); }],
+    ['GPS: 10 m/s ≈ 19,44 kt', function () { return near(FCGps.groundSpeedKt(10), 19.44, 0.01); }],
+    ['HSI: -10° → 350°', function () { return FCHsi.normalizeHeading(-10) === 350; }],
+    ['PFD: g kuvveti 1,00', function () { return near(FCPfd.gForce({ x: 0, y: 0, z: 9.80665 }), 1, 0.001); }],
+    ['PFD: 30° yatış doğru', function () {
+      var g = 9.80665, a = FCPfd.attitudeFromGravity({ x: g * Math.sin(Math.PI / 6), y: 0, z: g * Math.cos(Math.PI / 6) });
+      return a && near(a.roll, 30, 0.01); }],
+    ['LOG: CSV + GPX üretimi', function () {
+      var p = FCLog.normalize({ t: Date.now(), lat: 41, lon: 29, gpsAltFt: 100 });
+      return FCLog.toCSV([p]).split('\n').length === 3 && FCLog.toGPX([p]).indexOf('<trkpt') > 0; }],
+    ['Tarayıcı: localStorage çalışıyor', function () {
+      try { localStorage.setItem('fc-t', '1'); var ok = localStorage.getItem('fc-t') === '1'; localStorage.removeItem('fc-t'); return ok; } catch (e) { return false; } }],
+    ['Güvenli bağlantı (HTTPS)', function () { return window.isSecureContext === true; }],
+    ['Çevrim dışı: service worker aktif', function () { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }]
+  ];
+
+  var MANUAL = [
+    ['hsi', 'Pusula kadranı dönüyor, Apple Pusula ile ±5° aynı'],
+    ['pfd', 'Yapay ufuk: öne itince mavi, geri çekince kahverengi; yatışta doğru yön'],
+    ['gps', 'Açık havada yürürken GPS hızı ve rotası geliyor'],
+    ['baro', 'METAR QNH girince alan yüksekliği makul'],
+    ['nav', 'Waypoint ekleniyor; mesafe, GS, ETE, ETA geliyor'],
+    ['e6b', 'Rüzgâr hesabı masa üstü hesapla uyuşuyor'],
+    ['log', 'Kayıt + GPX indirme çalışıyor'],
+    ['offline', 'Uçak modunda sayfalar açılıyor']
+  ];
+
+  function summary() {
+    var a = Object.keys(autoResults), pass = a.filter(function (k) { return autoResults[k]; }).length;
+    var m = {}; try { m = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    var mk = Object.keys(m), mp = mk.filter(function (k) { return m[k] === 'ok'; }).length;
+    var el = $('summary');
+    el.textContent = 'Otomatik: ' + pass + '/' + (a.length || AUTO.length) + ' geçti · Elle: ' + mp + '/' + MANUAL.length + ' geçti' +
+      (mk.length - mp ? ' · ' + (mk.length - mp) + ' kaldı' : '');
+    el.className = (a.length && pass === a.length && mp === MANUAL.length) ? 'ok' : 'na';
+    return { pass: pass, total: a.length, manual: m };
+  }
+
+  function runAuto() {
+    var box = $('auto'); box.innerHTML = '';
+    AUTO.forEach(function (t) {
+      var ok = false, err = '';
+      try { ok = !!t[1](); } catch (e) { err = String(e.message || e); }
+      autoResults[t[0]] = ok;
+      var d = document.createElement('div'); d.className = 'item';
+      d.innerHTML = '<div class="name"><span></span><b class="' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'GEÇTİ' : 'KALDI') + '</b></div>' +
+        (err ? '<div class="detail"></div>' : '');
+      d.querySelector('span').textContent = t[0];
+      if (err) d.querySelector('.detail').textContent = err;
+      box.appendChild(d);
+    });
+    summary();
+  }
+
+  function renderManual() {
+    var m = {}; try { m = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+    var box = $('manual'); box.innerHTML = '';
+    MANUAL.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'item';
+      var st = m[it[0]];
+      d.innerHTML = '<div class="name"><span></span><b class="' + (st === 'ok' ? 'ok' : st === 'bad' ? 'bad' : 'na') + '">' +
+        (st === 'ok' ? 'GEÇTİ' : st === 'bad' ? 'KALDI' : '—') + '</b></div>' +
+        '<div class="btns"><button data-s="ok">Geçti</button><button data-s="bad">Kaldı</button></div>';
+      d.querySelector('span').textContent = it[1];
+      d.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          m[it[0]] = b.getAttribute('data-s');
+          try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {}
+          renderManual(); summary();
+        });
+      });
+      box.appendChild(d);
+    });
+  }
+
+  // Canlı sensörler
+  var live = { hdg: null, acc: null, pos: null, t: {} };
+  function ask(Cls) {
+    if (Cls && typeof Cls.requestPermission === 'function') return Cls.requestPermission().catch(function () { return 'denied'; });
+    return Promise.resolve('granted');
+  }
+  $('startSensors').addEventListener('click', function () {
+    ask(window.DeviceOrientationEvent).then(function (s) {
+      if (s === 'granted') window.addEventListener('deviceorientation', function (e) {
+        var h = FCHsi.headingFromOrientation(e); live.hdg = h ? h.value : null; live.t.o = Date.now();
+      });
+      live.permO = s;
+    });
+    ask(window.DeviceMotionEvent).then(function (s) {
+      if (s === 'granted') window.addEventListener('devicemotion', function (e) {
+        var a = e.accelerationIncludingGravity; if (a) { live.acc = { x: a.x, y: a.y, z: a.z }; live.t.m = Date.now(); }
+      });
+      live.permM = s;
+    });
+    if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) {
+      live.pos = FCGps.fromPosition(p); live.t.g = Date.now();
+    }, function (e) { live.gpsErr = e.message; }, { enableHighAccuracy: true, maximumAge: 0 });
+    setInterval(drawLive, 500);
+  });
+  function age(t) { return t ? ((Date.now() - t) / 1000).toFixed(1) + ' sn önce' : 'veri yok'; }
+  function drawLive() {
+    var at = live.acc ? FCPfd.attitudeFromGravity(live.acc) : null, p = live.pos;
+    var lines = [
+      'Pusula: ' + (live.hdg == null ? '—' : Math.round(live.hdg) + '°') + ' (' + age(live.t.o) + ')',
+      'Eğim: ' + (at ? 'pitch ' + at.pitch.toFixed(0) + '°, roll ' + at.roll.toFixed(0) + '°, ' + FCPfd.gForce(live.acc).toFixed(2) + ' g' : '—') + ' (' + age(live.t.m) + ')',
+      'GPS: ' + (p ? p.latitude.toFixed(5) + ', ' + p.longitude.toFixed(5) : (live.gpsErr || '—')) + ' (' + age(live.t.g) + ')',
+      'Hız / rota: ' + (p && p.groundSpeedKt != null ? p.groundSpeedKt.toFixed(1) + ' kt' : '—') + ' / ' + (p && p.trackDeg != null ? Math.round(p.trackDeg) + '°' : '—'),
+      'GPS irtifa: ' + (p && p.gpsAltitudeFt != null ? Math.round(p.gpsAltitudeFt) + ' ft' : '—')
+    ];
+    $('live').innerHTML = lines.join('<br>');
+  }
+
+  $('runAuto').addEventListener('click', runAuto);
+  $('copy').addEventListener('click', function () {
+    var s = summary(), lines = ['Uçuş Bilgisayarı test özeti', $('summary').textContent];
+    Object.keys(autoResults).forEach(function (k) { lines.push((autoResults[k] ? '[GEÇTİ] ' : '[KALDI] ') + k); });
+    MANUAL.forEach(function (it) { lines.push('[' + (s.manual[it[0]] === 'ok' ? 'GEÇTİ' : s.manual[it[0]] === 'bad' ? 'KALDI' : '—') + '] ' + it[1]); });
+    var text = lines.join('\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+      $('copy').textContent = 'Kopyalandı';
+    }, function () { $('copy').textContent = 'Kopyalanamadı'; });
+  });
+
+  renderManual(); summary(); runAuto();
+})();
+</script>
+<script src="src/sw-register.js"></script>
+</body>
+</html>
