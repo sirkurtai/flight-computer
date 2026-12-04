@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · Tasarım önizlemesi</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --blue:#1e6fff; --dim:#8a8a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  .app { min-height:100%; display:flex; flex-direction:column; }
+  nav { display:flex; gap:6px; padding:8px; border-bottom:1px solid #222; overflow-x:auto; }
+  nav button { flex:0 0 auto; background:none; color:var(--dim); border:1px solid #333;
+    border-radius:6px; padding:8px 10px; font-size:14px; }
+  nav button.active { color:var(--orange); border-color:var(--orange); }
+  main { flex:1; display:flex; align-items:center; justify-content:center; padding:12px; }
+  .screen { display:none; width:100%; max-width:440px; }
+  .screen.active { display:block; }
+  .tag { font-size:12px; color:var(--dim); text-align:center; margin-top:8px; }
+
+  /* PFD */
+  .pfd { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { border:1px solid var(--orange); border-radius:8px; padding:10px; }
+  .tile h4 { margin:0 0 4px; font-size:12px; color:var(--orange); font-weight:600; letter-spacing:.5px; }
+  .tile .v { font-size:30px; font-weight:700; color:var(--white); }
+  .tile .s { font-size:12px; color:var(--dim); }
+  .horizon { grid-column:1 / -1; height:150px; border:1px solid var(--orange); border-radius:8px;
+    display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:14px; }
+
+  /* HSI */
+  .hsi { position:relative; width:100%; aspect-ratio:1; }
+  .hsi svg { width:100%; height:100%; }
+  .hdg-box { position:absolute; top:-2px; left:50%; transform:translateX(-50%);
+    background:var(--blue); color:var(--white); padding:4px 14px; border-radius:4px; font-weight:700; font-size:18px; }
+  .hdg-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+  .hdg-center .big { font-size:44px; font-weight:800; color:var(--white); }
+  .hdg-center .lbl { font-size:12px; color:var(--orange); letter-spacing:1px; }
+  .clocks { display:flex; justify-content:space-around; margin-top:6px; }
+  .clocks div { text-align:center; }
+  .clocks .l { font-size:12px; color:var(--orange); }
+  .clocks .t { font-size:22px; font-weight:700; }
+  .baro { text-align:center; margin-top:8px; font-size:20px; font-weight:700; color:var(--orange); }
+  .baro span { color:var(--white); }
+  .status { text-align:center; font-size:12px; color:var(--dim); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="menu">
+    <button data-s="pfd" class="active">PFD</button>
+    <button data-s="hsi">HSI</button>
+    <button data-s="nav">NAV</button>
+    <button data-s="e6b">E6B</button>
+    <button data-s="baro">BARO</button>
+    <button data-s="clock">CLOCK</button>
+    <button data-s="log">LOG</button>
+    <button data-s="settings">SETTINGS</button>
+  </nav>
+
+  <main>
+    <!-- PFD -->
+    <section class="screen active" id="s-pfd">
+      <div class="pfd">
+        <div class="horizon">Yapay ufuk · veri yok</div>
+        <div class="tile"><h4>GS (kt)</h4><div class="v">—</div><div class="s">veri yok</div></div>
+        <div class="tile"><h4>HDG</h4><div class="v">—</div><div class="s">veri yok</div></div>
+        <div class="tile"><h4>BARO ALT (ft)</h4><div class="v">—</div><div class="s">barometre: desteklenmiyor</div></div>
+        <div class="tile"><h4>GPS ALT (ft)</h4><div class="v">—</div><div class="s">veri kesildi</div></div>
+        <div class="tile"><h4>VSI (ft/min)</h4><div class="v">—</div><div class="s">barometre: desteklenmiyor</div></div>
+        <div class="tile"><h4>G</h4><div class="v">—</div><div class="s">veri yok</div></div>
+        <div class="tile"><h4>TRK</h4><div class="v">—</div><div class="s">veri yok</div></div>
+        <div class="tile"><h4>PITCH / ROLL</h4><div class="v">— / —</div><div class="s">veri yok</div></div>
+      </div>
+      <div class="clocks">
+        <div><div class="l">LOCAL</div><div class="t">—</div></div>
+        <div><div class="l">ZULU</div><div class="t">—</div></div>
+      </div>
+      <div class="tag">Önizleme · tüm değerler yer tutucu, gerçek veri değil</div>
+    </section>
+
+    <!-- HSI -->
+    <section class="screen" id="s-hsi">
+      <div class="hsi">
+        <svg viewBox="0 0 200 200" aria-label="HSI kadranı">
+          <circle cx="100" cy="100" r="96" fill="#000" stroke="#ff8c1a" stroke-width="2"/>
+          <g stroke="#ff8c1a" stroke-width="1" id="ticks"></g>
+          <g fill="#fff" font-size="11" text-anchor="middle" id="labels"></g>
+          <text x="100" y="22" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">N</text>
+          <text x="180" y="105" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">E</text>
+          <text x="100" y="188" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">S</text>
+          <text x="20" y="105" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">W</text>
+        </svg>
+        <div class="hdg-box">HDG —</div>
+        <div class="hdg-center"><div class="big">—</div><div class="lbl">HDG</div></div>
+      </div>
+      <div class="clocks">
+        <div><div class="l">L (Local)</div><div class="t">—</div></div>
+        <div><div class="l">Z (Zulu)</div><div class="t">—</div></div>
+      </div>
+      <div class="baro">— <span>ft</span></div>
+      <div class="status">Pusula: henüz denenmedi · Manyetik / gerçek / track ayrı gösterilecek</div>
+    </section>
+
+    <section class="screen" id="s-nav"><div class="tag">NAV · Stage 8'de tasarlanacak</div></section>
+    <section class="screen" id="s-e6b"><div class="tag">E6B · Stage 9'da tasarlanacak</div></section>
+    <section class="screen" id="s-baro"><div class="tag">BARO · Stage 6'da tasarlanacak</div></section>
+    <section class="screen" id="s-clock"><div class="tag">CLOCK · sonraki aşamalarda</div></section>
+    <section class="screen" id="s-log"><div class="tag">LOG · Stage 10'da tasarlanacak</div></section>
+    <section class="screen" id="s-settings"><div class="tag">SETTINGS · dil ve gece modu kararı bekliyor</div></section>
+  </main>
+</div>
+
+<script>
+  // HSI kadranı: 10° ara işaret, 30° sayısal derece. Statik, veri değil.
+  (function () {
+    var ticks = document.getElementById('ticks');
+    var labels = document.getElementById('labels');
+    var ns = 'http://www.w3.org/2000/svg';
+    for (var d = 0; d < 360; d += 10) {
+      var r = d % 30 === 0 ? 12 : 6;
+      var a = (d - 90) * Math.PI / 180;
+      var x1 = 100 + 96 * Math.cos(a), y1 = 100 + 96 * Math.sin(a);
+      var x2 = 100 + (96 - r) * Math.cos(a), y2 = 100 + (96 - r) * Math.sin(a);
+      var l = document.createElementNS(ns, 'line');
+      l.setAttribute('x1', x1); l.setAttribute('y1', y1);
+      l.setAttribute('x2', x2); l.setAttribute('y2', y2);
+      ticks.appendChild(l);
+      if (d % 30 === 0 && d % 90 !== 0) {
+        var t = document.createElementNS(ns, 'text');
+        var tx = 100 + 80 * Math.cos(a), ty = 100 + 80 * Math.sin(a) + 4;
+        t.setAttribute('x', tx); t.setAttribute('y', ty);
+        t.textContent = d;
+        labels.appendChild(t);
+      }
+    }
+  })();
+
+  // Menü geçişi
+  document.getElementById('menu').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#menu button').forEach(function (x) { x.classList.toggle('active', x === b); });
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 's-' + b.dataset.s); });
+  });
+</script>
+</body>
+</html>
