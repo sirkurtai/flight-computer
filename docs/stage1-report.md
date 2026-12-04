@@ -17,7 +17,7 @@ Tanılama dosyası: fc-stage1-1796348591676.json
 
 - İzin akışı: Sensörler "Sensörleri başlat" düğmesine basıldıktan sonra açıldı. Pusula, ivmeölçer ve GPS kullanılabilir olarak raporlandı.
 - Sensör olayları ne sıklıkla geldi: Pusula ve ivmeölçer için 2211 olay kaydedildi. Dosyada süre bilgisi olmadığı için saniyedeki olay sayısı hesaplanamadı.
-- Kesintiler: Dosyada "veri kesildi" durumu görünmüyor. Ancak sensörlerin ne kadar süre canlı kaldığı bu dosyadan anlaşılamıyor.
+- Kesintiler: İkinci tanılama dosyasında (fc-stage1-1796351091999.json) GPS "veri kesildi" durumunda. 15 olay kaydedilmiş ve son olay dışa aktarmadan yaklaşık 3 saniye önce gelmiş. Nedeni bu dosyadan anlaşılamıyor (arka plana geçme, konum izni veya GPS kilidi olabilir). Pusula ve ivmeölçer bu dosyada da kesintisiz çalışmış (3177 olay).
 
 ## Kestirme denemeleri
 
