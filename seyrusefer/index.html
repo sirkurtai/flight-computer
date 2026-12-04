@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Seyrüsefer planlayıcı: uydu haritası üzerinde doğrusal rota, check point ve acil meydan planlama.">
+<title>Seyrüsefer Planlayıcı</title>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#0b0f14; --panel:#121820; --card:#18202a; --ink:#e6edf3; --muted:#8e9aa7; --line:#2b3440;
+  --green:#22c55e; --yellow:#facc15; --blue:#3b82f6; --red:#ef4444;
+  --font: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)}
+body{padding:16px;min-height:100%}
+h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
+h2{font-size:15px;margin:0 0 10px;font-weight:650}
+.app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.dial{position:relative;width:min(92vw,520px);aspect-ratio:1;margin:0 auto}
+.ring{position:absolute;inset:0;width:100%;height:100%}
+.map{position:absolute;left:11.2%;top:11.2%;width:77.6%;height:77.6%;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
+.map canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);width:76%;text-align:center;font-size:12px;line-height:1.4;color:#fff;background:rgba(8,12,18,.74);padding:5px 8px;border-radius:8px;pointer-events:none}
+.hud b{font-weight:700}
+.hud .sat{color:#fcd34d}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px}
+.btn[aria-pressed="true"]{border-color:currentColor;background:#1d2733}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.small{padding:4px 10px;min-height:32px;font-size:13px}
+.btn:focus-visible,input:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
+.btn svg{width:18px;height:18px;flex:none}
+.field{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.field label{font-size:13px;color:var(--muted);white-space:nowrap}
+input[type=text],input[type=number]{font:inherit;font-size:15px;color:var(--ink);background:#0e141b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;min-width:0}
+.field input[type=text]{flex:1;min-width:150px}
+input.name{width:100%;font-weight:600}
+.row{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row > svg{width:22px;height:22px;flex:none}
+.grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ctl{display:flex;gap:4px;flex:none}
+.ctl .btn{padding:4px 8px;min-height:32px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:14px}
+.sum .k{color:var(--muted);font-size:12px}
+.sum .v{font-variant-numeric:tabular-nums;font-weight:600}
+.sum .wide{grid-column:1/-1}
+.empty{color:var(--muted);font-size:13px;margin:4px 0}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Seyrüsefer Planlayıcı</h1>
+
+  <div class="dial" id="dial">
+    <svg class="ring" viewBox="0 0 500 500" aria-hidden="true">
+      <circle cx="250" cy="250" r="248" fill="#121820" stroke="#3a4450" stroke-width="2"/>
+      <circle cx="250" cy="250" r="194" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
+      <g id="ticks"></g>
+      <g id="labels" font-family="system-ui,sans-serif" fill="#e6edf3" text-anchor="middle" dominant-baseline="middle"></g>
+    </svg>
+    <div class="map" id="map">
+      <canvas id="cv"></canvas>
+      <div class="hud" id="hud"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bar" id="modes" role="group" aria-label="Eklenecek nokta türü"></div>
+    <div class="bar" style="margin-top:10px">
+      <button class="btn small" id="undo">Geri al</button>
+      <button class="btn small" id="clear">Tümünü temizle</button>
+      <button class="btn small" id="zoomOut" aria-label="Uzaklaştır">−</button>
+      <button class="btn small" id="zoomIn" aria-label="Yakınlaştır">+</button>
+      <button class="btn small" id="satBtn" aria-pressed="true">Uydu: açık</button>
+    </div>
+    <div class="field">
+      <label for="center">Merkez (enlem, boylam)</label>
+      <input type="text" id="center" inputmode="decimal" autocomplete="off">
+      <button class="btn small" id="goto">Git</button>
+    </div>
+    <p class="note">Bir tür seçip haritaya dokunun. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
+  </div>
+
+  <div class="card">
+    <h2>Yazdıklarım: rota noktaları</h2>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h2>Rota özeti</h2>
+    <div class="sum">
+      <div><div class="k">Toplam mesafe</div><div class="v" id="tNm">—</div></div>
+      <div><div class="k">Toplam (km)</div><div class="v" id="tKm">—</div></div>
+      <div><div class="k">Tahmini süre</div><div class="v" id="tEte">—</div></div>
+      <div><div class="k">Hız (kt)</div><input type="number" id="speed" min="10" max="600" step="5" style="width:110px"></div>
+      <div class="wide"><div class="k">Acil meydan (varıştan)</div><div class="v" id="altInfo">—</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+const KIND = {
+  dep: {label:'Kalkış pisti', color:'#22c55e', def:'Kalkış pisti'},
+  cp:  {label:'Check point',  color:'#3b82f6', def:'CP'},
+  arr: {label:'Varış',        color:'#ef4444', def:'Varış'},
+  alt: {label:'Acil meydan',  color:'#facc15', def:'Acil meydan'}
+};
+const MODE_ORDER = ['dep','cp','arr','alt'];
+const STORE_KEY = 'seyrusefer-v1';
+// Esri World Imagery: kayıt gerektirmeyen uydu karoları (z/y/x).
+const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+const DEFAULT_CENTER = {lat:32.8941, lon:13.2761};
+const R_NM = 3440.065, KM_PER_NM = 1.852, TS = 256;
+const $ = id => document.getElementById(id);
+
+const rid = () => Math.random().toString(36).slice(2,9);
+const clampZoom = z => Math.max(5, Math.min(18, z));
+const pad3 = n => String(Math.round(n) % 360).padStart(3,'0');
+const toRad = d => d*Math.PI/180;
+
+function validPt(p, kind){
+  if(!p || !isFinite(p.lat) || !isFinite(p.lon)) return null;
+  return {id: p.id || rid(), kind, name: String(p.name || KIND[kind].def).slice(0,24), lat:+p.lat, lon:+p.lon};
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return null;
+    const s = JSON.parse(raw);
+    if(!s || typeof s !== 'object') return null;
+    return {
+      dep: validPt(s.dep,'dep'),
+      arr: validPt(s.arr,'arr'),
+      alt: validPt(s.alt,'alt'),
+      cps: Array.isArray(s.cps) ? s.cps.map(p => validPt(p,'cp')).filter(Boolean) : [],
+      center: (s.center && isFinite(s.center.lat) && isFinite(s.center.lon)) ? {lat:+s.center.lat, lon:+s.center.lon} : {...DEFAULT_CENTER},
+      zoom: clampZoom(Number(s.zoom) || 10),
+      speed: Number(s.speed) > 0 ? Number(s.speed) : 120
+    };
+  }catch(e){ return null; }
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+
+let state = load() || {dep:null, arr:null, alt:null, cps:[], center:{...DEFAULT_CENTER}, zoom:10, speed:120};
+let mode = 'dep';
+let useSat = true;
+let satFailed = false;
+const hist = [];
+
+/* ---------- Web Mercator ---------- */
+function lonToX(lon,z){ return (lon+180)/360*TS*Math.pow(2,z); }
+function latToY(lat,z){ const r=toRad(lat); return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*TS*Math.pow(2,z); }
+function xToLon(x,z){ return x/(TS*Math.pow(2,z))*360-180; }
+function yToLat(y,z){ const n=Math.PI-2*Math.PI*y/(TS*Math.pow(2,z)); return 180/Math.PI*Math.atan(Math.sinh(n)); }
+
+/* ---------- Geometri ---------- */
+function distNm(a,b){
+  const p1=toRad(a.lat), p2=toRad(b.lat), dp=p2-p1, dl=toRad(b.lon-a.lon);
+  const h=Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return 2*R_NM*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function brg(a,b){
+  const p1=toRad(a.lat), p2=toRad(b.lat), dl=toRad(b.lon-a.lon);
+  const y=Math.sin(dl)*Math.cos(p2);
+  const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function routePts(){ return [state.dep, ...state.cps, state.arr].filter(Boolean); }
+function legs(){
+  const r=routePts(), out=[];
+  for(let i=1;i<r.length;i++) out.push({nm:distNm(r[i-1],r[i])});
+  return out;
+}
+function totalNm(){ return legs().reduce((s,l)=>s+l.nm,0); }
+function dmm(v,pos,neg){
+  const a=Math.abs(v), d=Math.floor(a), m=(a-d)*60;
+  return d+'°'+(m<10?'0':'')+m.toFixed(1)+'′'+(v>=0?pos:neg);
+}
+function fmtCoord(lat,lon){ return dmm(lat,'K','G')+'  '+dmm(lon,'D','B'); }
+
+/* ---------- Uydu karoları (yüklenemezse yedek doku) ---------- */
+function hash(x,y){ const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s); }
+function vnoise(x,y){
+  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi), b=hash(xi+1,yi), c=hash(xi,yi+1), d=hash(xi+1,yi+1);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+}
+function fbm(x,y){
+  let s=0, amp=0.5, f=1, norm=0;
+  for(let k=0;k<4;k++){ s+=amp*vnoise(x*f,y*f); norm+=amp; amp*=0.5; f*=2.03; }
+  return s/norm;
+}
+function makeProcTile(z,tx,ty){
+  const c=document.createElement('canvas'); c.width=c.height=TS;
+  const g=c.getContext('2d'); const img=g.createImageData(TS,TS); const d=img.data;
+  for(let j=0;j<TS;j++){
+    const lat=yToLat(ty*TS+j+0.5,z);
+    for(let i=0;i<TS;i++){
+      const lon=xToLon(tx*TS+i+0.5,z);
+      const a=fbm(lon*38, lat*38);
+      const b=fbm(lon*88+7.1, lat*88-3.7);
+      let r,gg,bl;
+      if(a<0.36){ const s=0.5+0.5*(0.36-a)/0.36; r=28+s*10; gg=66+s*22; bl=104+s*34; }
+      else if(b>0.60){ r=88; gg=108; bl=68; }
+      else { const t=Math.min(1,Math.max(0,(b-0.3)*1.2)); r=186-30*t; gg=156-30*t; bl=112-36*t; }
+      const grain=(hash(i*0.7+tx*131, j*0.7+ty*97)-0.5)*14;
+      const k=(j*TS+i)*4;
+      d[k]=r+grain; d[k+1]=gg+grain; d[k+2]=bl+grain; d[k+3]=255;
+    }
+  }
+  g.putImageData(img,0,0);
+  return c;
+}
+const tileCache = new Map();
+function getTile(z,x,y){
+  const key=z+'/'+x+'/'+y;
+  let t=tileCache.get(key);
+  if(!t){
+    t={proc:null, img:null, state:'none'};
+    tileCache.set(key,t);
+    if(tileCache.size>400) tileCache.delete(tileCache.keys().next().value);
+  }
+  if(useSat && !satFailed && t.state==='none'){
+    t.state='loading';
+    const im=new Image();
+    im.onload=()=>{ t.img=im; t.state='ok'; scheduleDraw(); };
+    im.onerror=()=>{ t.state='fail'; satFailed=true; updateHud(); scheduleDraw(); };
+    im.src=TILE_URL+z+'/'+y+'/'+x;
+  }
+  if(useSat && t.state==='ok') return t.img;
+  if(!t.proc) t.proc=makeProcTile(z,x,y);
+  return t.proc;
+}
+
+/* ---------- Harita çizimi ---------- */
+const wrap=$('map'), cv=$('cv'), ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,2);
+let D=0, raf=0;
+
+function sizeCanvas(){
+  D=wrap.clientWidth;
+  cv.width=Math.round(D*dpr); cv.height=Math.round(D*dpr);
+  scheduleDraw();
+}
+new ResizeObserver(sizeCanvas).observe(wrap);
+
+function scheduleDraw(){
+  if(!raf) raf=requestAnimationFrame(()=>{ raf=0; draw(); });
+}
+function centerWorld(){ return {x:lonToX(state.center.lon,state.zoom), y:latToY(state.center.lat,state.zoom)}; }
+
+function strokePath(pts,color,w){
+  ctx.beginPath();
+  pts.forEach((s,i)=> i ? ctx.lineTo(s.x,s.y) : ctx.moveTo(s.x,s.y));
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.stroke();
+}
+function drawMarker(x,y,color,label){
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(x,y-10); ctx.lineTo(x+9,y+5); ctx.lineTo(x-9,y+5); ctx.closePath();
+  ctx.fillStyle=color; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#0b0f14'; ctx.stroke();
+  ctx.beginPath(); ctx.rect(x-11,y+7,22,3.5);
+  ctx.fillStyle=color; ctx.fill(); ctx.stroke();
+  ctx.font='600 12px system-ui,sans-serif'; ctx.textBaseline='middle'; ctx.textAlign='left';
+  ctx.lineJoin='round'; ctx.lineWidth=3.5; ctx.strokeStyle='rgba(0,0,0,.85)';
+  ctx.strokeText(label,x+15,y);
+  ctx.fillStyle='#ffffff'; ctx.fillText(label,x+15,y);
+  ctx.restore();
+}
+
+function draw(){
+  if(!D) return;
+  const Z=state.zoom, n=Math.pow(2,Z);
+  const c=centerWorld(), ox=c.x-D/2, oy=c.y-D/2;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,D,D);
+
+  const tx0=Math.floor(ox/TS), tx1=Math.floor((ox+D)/TS);
+  const ty0=Math.max(0,Math.floor(oy/TS)), ty1=Math.min(n-1,Math.floor((oy+D)/TS));
+  for(let ty=ty0;ty<=ty1;ty++){
+    for(let tx=tx0;tx<=tx1;tx++){
+      const wx=((tx%n)+n)%n;
+      ctx.drawImage(getTile(Z,wx,ty), tx*TS-ox, ty*TS-oy, TS, TS);
+    }
+  }
+
+  const P=p=>({x:lonToX(p.lon,Z)-ox, y:latToY(p.lat,Z)-oy});
+  const r=routePts();
+  if(r.length>1){
+    const pts=r.map(P);
+    strokePath(pts,'rgba(0,0,0,.6)',5);
+    strokePath(pts,'#ffffff',2.2);
+  }
+  if(state.arr && state.alt){
+    const pts=[P(state.arr),P(state.alt)];
+    ctx.save(); ctx.setLineDash([6,5]);
+    strokePath(pts,'rgba(0,0,0,.6)',4);
+    strokePath(pts,KIND.alt.color,2);
+    ctx.restore();
+  }
+  [state.dep,...state.cps,state.arr,state.alt].filter(Boolean).forEach(p=>{
+    const s=P(p);
+    drawMarker(s.x,s.y,KIND[p.kind].color,p.name||KIND[p.kind].label);
+  });
+}
+
+/* ---------- Ekran - harita koordinatı dönüşümü ---------- */
+function screenToLatLon(sx,sy){
+  const c=centerWorld(), ox=c.x-D/2, oy=c.y-D/2;
+  return {lat:yToLat(oy+sy,state.zoom), lon:xToLon(ox+sx,state.zoom)};
+}
+function panBy(dx,dy){
+  const c=centerWorld();
+  state.center={lat:yToLat(c.y-dy,state.zoom), lon:xToLon(c.x-dx,state.zoom)};
+}
+
+/* ---------- Dokunma / fare ---------- */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);
+  drag={sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false};
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  if(!drag.moved && Math.hypot(e.clientX-drag.sx, e.clientY-drag.sy)<6) return;
+  const dx=e.clientX-drag.lx, dy=e.clientY-drag.ly;
+  drag.moved=true; drag.lx=e.clientX; drag.ly=e.clientY;
+  panBy(dx,dy); scheduleDraw();
+});
+cv.addEventListener('pointerup',e=>{
+  if(!drag) return;
+  const was=drag; drag=null;
+  if(!was.moved){
+    const rc=cv.getBoundingClientRect();
+    const p=screenToLatLon(e.clientX-rc.left, e.clientY-rc.top);
+    place(p.lat,p.lon);
+  }else{
+    save(); syncCenterField(); updateHud();
+  }
+});
+cv.addEventListener('pointercancel',()=>{ drag=null; });
+
+let wheelLock=0;
+wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const now=Date.now();
+  if(now-wheelLock<300) return;
+  wheelLock=now;
+  setZoom(state.zoom + (e.deltaY<0 ? 1 : -1));
+},{passive:false});
+
+/* ---------- Durum değişiklikleri ---------- */
+function commit(fn){
+  hist.push(JSON.stringify({dep:state.dep,arr:state.arr,alt:state.alt,cps:state.cps}));
+  if(hist.length>60) hist.shift();
+  fn();
+  afterChange();
+}
+function place(lat,lon){
+  const k=mode;
+  commit(()=>{
+    const name = k==='cp' ? 'CP'+(state.cps.length+1) : KIND[k].def;
+    const pt={id:rid(), kind:k, name, lat, lon};
+    if(k==='cp') state.cps.push(pt); else state[k]=pt;
+  });
+  if(k==='dep'){ mode='cp'; syncModes(); updateHud(); }
+}
+function removePt(p){
+  commit(()=>{
+    if(p.kind==='cp') state.cps=state.cps.filter(c=>c!==p);
+    else state[p.kind]=null;
+  });
+}
+function moveCp(i,dir){
+  const j=i+dir;
+  if(j<0||j>=state.cps.length) return;
+  commit(()=>{ const t=state.cps[i]; state.cps[i]=state.cps[j]; state.cps[j]=t; });
+}
+function undo(){
+  if(!hist.length) return;
+  const prev=JSON.parse(hist.pop());
+  state.dep=prev.dep; state.arr=prev.arr; state.alt=prev.alt; state.cps=prev.cps;
+  afterChange();
+}
+function setZoom(z){
+  z=clampZoom(z);
+  if(z===state.zoom) return;
+  state.zoom=z;
+  save(); updateHud(); scheduleDraw();
+}
+function afterChange(){
+  save(); renderList(); updateSummary(); updateHud();
+  $('undo').disabled=!hist.length;
+  scheduleDraw();
+}
+
+/* ---------- Arayüz ---------- */
+function triSvg(color){
+  return '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 L18 13 L2 13 Z" fill="'+color+'" stroke="#0b0f14" stroke-width="1"/><rect x="3" y="15" width="14" height="3" rx="1" fill="'+color+'" stroke="#0b0f14" stroke-width="1"/></svg>';
+}
+const modesEl=$('modes');
+MODE_ORDER.forEach(k=>{
+  const b=document.createElement('button');
+  b.className='btn'; b.dataset.mode=k; b.style.color=KIND[k].color;
+  b.innerHTML=triSvg(KIND[k].color)+'<span></span>';
+  b.querySelector('span').textContent=KIND[k].label;
+  b.addEventListener('click',()=>{ mode=k; syncModes(); updateHud(); });
+  modesEl.appendChild(b);
+});
+function syncModes(){
+  modesEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.mode===mode)));
+}
+function mkBtn(text,label,disabled,fn){
+  const b=document.createElement('button');
+  b.className='btn small'; b.textContent=text; b.setAttribute('aria-label',label);
+  b.disabled=disabled; b.addEventListener('click',fn);
+  return b;
+}
+function metaText(p, route){
+  let t=fmtCoord(p.lat,p.lon);
+  if(p.kind==='alt'){
+    if(state.arr) t+='  ·  '+pad3(brg(state.arr,p))+'°  ·  '+distNm(state.arr,p).toFixed(1)+' nm';
+    return t;
+  }
+  const i=route.indexOf(p);
+  if(i>0){
+    const prev=route[i-1];
+    t+='  ·  '+pad3(brg(prev,p))+'°  ·  '+distNm(prev,p).toFixed(1)+' nm';
+  }
+  return t;
+}
+function renderList(){
+  const list=$('list');
+  list.innerHTML='';
+  const items=[];
+  if(state.dep) items.push(state.dep);
+  state.cps.forEach(c=>items.push(c));
+  if(state.arr) items.push(state.arr);
+  if(state.alt) items.push(state.alt);
+  if(!items.length){
+    list.innerHTML='<p class="empty">Henüz nokta yok. Yukarıdan bir tür seçip haritaya dokunun.</p>';
+    return;
+  }
+  const route=routePts();
+  items.forEach(p=>{
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML=triSvg(KIND[p.kind].color);
+    const grow=document.createElement('div'); grow.className='grow';
+    const inp=document.createElement('input');
+    inp.type='text'; inp.className='name'; inp.value=p.name; inp.maxLength=24;
+    inp.setAttribute('aria-label', KIND[p.kind].label+' adı');
+    inp.addEventListener('input',()=>{ p.name=inp.value; save(); scheduleDraw(); });
+    const meta=document.createElement('div'); meta.className='meta';
+    meta.textContent=metaText(p,route);
+    grow.append(inp,meta);
+    const ctl=document.createElement('div'); ctl.className='ctl';
+    if(p.kind==='cp'){
+      const i=state.cps.indexOf(p);
+      ctl.append(
+        mkBtn('▲','Yukarı taşı',i===0,()=>moveCp(i,-1)),
+        mkBtn('▼','Aşağı taşı',i===state.cps.length-1,()=>moveCp(i,1))
+      );
+    }
+    ctl.append(mkBtn('✕','Noktayı sil',false,()=>removePt(p)));
+    row.append(grow,ctl);
+    list.appendChild(row);
+  });
+}
+function updateSummary(){
+  const L=legs(), total=totalNm();
+  $('tNm').textContent = L.length ? total.toFixed(1)+' nm' : '—';
+  $('tKm').textContent = L.length ? (total*KM_PER_NM).toFixed(1)+' km' : '—';
+  const speed=Number($('speed').value)||0;
+  let ete='—';
+  if(L.length && speed>0){
+    const mins=Math.round(total/speed*60);
+    ete=Math.floor(mins/60)+' sa '+String(mins%60).padStart(2,'0')+' dk';
+  }
+  $('tEte').textContent=ete;
+  let alt;
+  if(state.arr && state.alt){
+    const d=distNm(state.arr,state.alt);
+    alt=pad3(brg(state.arr,state.alt))+'°  ·  '+d.toFixed(1)+' nm ('+(d*KM_PER_NM).toFixed(1)+' km)';
+  } else if(state.alt){
+    alt='Varış noktası belirlenmedi';
+  } else {
+    alt='Acil meydan işaretlenmedi';
+  }
+  $('altInfo').textContent=alt;
+}
+function updateHud(){
+  const L=legs();
+  let h='<div>Ekle: <b>'+KIND[mode].label+'</b>, haritaya dokunun</div>';
+  h+='<div>Yakınlaştırma '+state.zoom+'  ·  '+(L.length ? 'Rota '+totalNm().toFixed(1)+' nm' : 'Rota yok')+'</div>';
+  if(satFailed) h+='<div class="sat">Uydu karoları yüklenemedi; yer benzeri doku gösteriliyor.</div>';
+  $('hud').innerHTML=h;
+}
+function syncCenterField(){
+  $('center').value=state.center.lat.toFixed(4)+', '+state.center.lon.toFixed(4);
+}
+
+/* ---------- Pusula halkası ---------- */
+(function buildRing(){
+  const NS='http://www.w3.org/2000/svg';
+  const ticks=$('ticks'), labels=$('labels');
+  for(let d=0; d<360; d+=2){
+    const th=d*Math.PI/180, major=d%30===0, mid=d%10===0;
+    const r1=248, r2=major?224:(mid?236:242);
+    const l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',250+r1*Math.sin(th)); l.setAttribute('y1',250-r1*Math.cos(th));
+    l.setAttribute('x2',250+r2*Math.sin(th)); l.setAttribute('y2',250-r2*Math.cos(th));
+    l.setAttribute('stroke', major?'#e6edf3':'#6b7786');
+    l.setAttribute('stroke-width', major?2:1);
+    ticks.appendChild(l);
+    if(major){
+      const t=document.createElementNS(NS,'text');
+      const rr=208;
+      t.setAttribute('x',250+rr*Math.sin(th)); t.setAttribute('y',250-rr*Math.cos(th));
+      const name={0:'N',90:'E',180:'S',270:'W'}[d];
+      t.textContent = name || String(d).padStart(3,'0');
+      t.setAttribute('font-size', name?'20':'12');
+      t.setAttribute('font-weight', name?'700':'500');
+      if(name==='N') t.setAttribute('fill','#ef4444');
+      labels.appendChild(t);
+    }
+  }
+})();
+
+/* ---------- Kontroller ---------- */
+$('undo').addEventListener('click',undo);
+$('clear').addEventListener('click',()=>{
+  if(!state.dep && !state.arr && !state.alt && !state.cps.length) return;
+  commit(()=>{ state.dep=null; state.arr=null; state.alt=null; state.cps=[]; });
+  mode='dep'; syncModes(); updateHud();
+});
+$('zoomIn').addEventListener('click',()=>setZoom(state.zoom+1));
+$('zoomOut').addEventListener('click',()=>setZoom(state.zoom-1));
+$('satBtn').addEventListener('click',()=>{
+  useSat=!useSat; satFailed=false;
+  tileCache.forEach(t=>{ if(t.state!=='ok') t.state='none'; });
+  $('satBtn').textContent='Uydu: '+(useSat?'açık':'kapalı');
+  $('satBtn').setAttribute('aria-pressed',String(useSat));
+  scheduleDraw(); updateHud();
+});
+$('goto').addEventListener('click',()=>{
+  const v=$('center').value.split(/[\s,;]+/).filter(Boolean).map(Number);
+  if(v.length<2 || !isFinite(v[0]) || !isFinite(v[1]) || Math.abs(v[0])>85 || Math.abs(v[1])>180){
+    $('center').setAttribute('aria-invalid','true');
+    return;
+  }
+  $('center').removeAttribute('aria-invalid');
+  state.center={lat:v[0], lon:v[1]};
+  save(); syncCenterField(); updateHud(); scheduleDraw();
+});
+$('center').addEventListener('keydown',e=>{ if(e.key==='Enter') $('goto').click(); });
+$('speed').value=state.speed;
+$('speed').addEventListener('input',()=>{
+  const s=Number($('speed').value);
+  if(s>0){ state.speed=s; save(); }
+  updateSummary();
+});
+
+/* ---------- Başlangıç ---------- */
+$('satBtn').textContent='Uydu: açık';
+syncModes();
+syncCenterField();
+$('undo').disabled=true;
+renderList();
+updateSummary();
+updateHud();
+sizeCanvas();
+})();
+</script>
+</body>
+</html>
