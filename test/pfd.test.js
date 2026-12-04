@@ -34,7 +34,7 @@ test('gravity attitude: a known tilt is recovered exactly', () => {
   assert.ok(Math.abs(rollTilt.roll - 20) < 1e-6);
   assert.ok(Math.abs(rollTilt.pitch) < 1e-6);
   const pitchTilt = P.attitudeFromGravity({ x: 0, y: g * Math.cos(15 * Math.PI / 180), z: g * Math.sin(15 * Math.PI / 180) });
-  assert.ok(Math.abs(pitchTilt.pitch - 15) < 1e-6);
+  assert.ok(Math.abs(pitchTilt.pitch + 15) < 1e-6); // device z-tilt of +15° reads as nose down −15°
   assert.ok(Math.abs(pitchTilt.roll) < 1e-6);
 });
 
@@ -43,7 +43,7 @@ test('gravity roll is not inflated by pitch', () => {
   const t = 40 * Math.PI / 180;
   // Pure pitch 40°: roll must stay 0 (the old formula gave a non-zero value here).
   const pure = P.attitudeFromGravity({ x: 0, y: g * Math.cos(t), z: g * Math.sin(t) });
-  assert.ok(Math.abs(pure.pitch - 40) < 1e-6);
+  assert.ok(Math.abs(pure.pitch + 40) < 1e-6);
   assert.ok(Math.abs(pure.roll) < 1e-6);
   // Pure roll 20° while the phone is nose-down 40°: roll still reads 20.
   const r = 20 * Math.PI / 180;

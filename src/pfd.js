@@ -68,7 +68,8 @@
     var x = finiteOrNull(acc.x), y = finiteOrNull(acc.y), z = finiteOrNull(acc.z);
     if (x == null || y == null || z == null) return null;
     return {
-      pitch: Math.atan2(z, y) * RAD2DEG,
+      // Sign: nose up is positive (aviation convention). Pushing the top away gives nose down (negative).
+      pitch: -Math.atan2(z, y) * RAD2DEG,
       // Roll uses the magnitude of the non-x part, so pitch does not inflate it.
       roll: Math.atan2(x, Math.sqrt(y * y + z * z)) * RAD2DEG
     };
