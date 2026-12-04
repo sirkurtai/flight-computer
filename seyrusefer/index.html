@@ -488,12 +488,15 @@ function drawDial(){
     }
   }
   const near=nearestAlt();
+  // İkinci en yakın acil meydan: pusulada yalnızca silik üçgen
+  const ranked = state.alts.slice().sort((a,b)=>distNm(ref,a)-distNm(ref,b));
+  const second = ranked[1];
   const tgt = sim ? nextTarget() : (state.cps[0] || state.arr || null);
   const afterCp = state.cps[(sim ? sim.nextIdx : 0) + 1];
   allPts().forEach(p=>{
     if(!sim && p===state.dep) return;
     // Pusulada öncelikli noktalar: hedef CP, en yakın acil meydan ve hedeften sonraki CP (silik).
-    if(p!==tgt && p!==near && p!==afterCp) return;
+    if(p!==tgt && p!==near && p!==afterCp && p!==second) return;
     const b=brg(ref,p), d=distNm(ref,p);
     let col=KIND[p.kind].color, op=1;
     if(p.kind==='cp'){
@@ -510,6 +513,8 @@ function drawDial(){
       'stroke-width': p===near ? 2.5 : 1.2,
       transform:'translate('+tp.x+','+tp.y+') rotate('+(b+180)+')'
     }));
+    // İkinci en yakın acil meydan yalnızca silik üçgen olarak görünür, etiketi yok
+    if(p===second && p!==near) return;
     const lp=polar(b,292);
     const sn=Math.sin(toRad(b));
     const anchor = sn>0.3 ? 'start' : (sn<-0.3 ? 'end' : 'middle');
@@ -853,7 +858,7 @@ function updateSummary(){
 }
 function updateHud(){
   const L=legs();
-  let h='<div>Ekle: <b>'+KIND[mode].label+'</b>, haritaya dokunun</div>';
+  let h='';
   h+='<div>Yakınlaştırma '+state.zoom+'  ·  '+(L.length ? 'Rota '+totalNm().toFixed(1)+' nm' : 'Rota yok')+'</div>';
   if(sim){
     h+='<div>Uçak HDG '+pad3(sim.hdg)+'°  ·  '+sim.kts+' kt</div>';
