@@ -477,6 +477,7 @@ function drawDial(){
     const lp=polar(rel(d),208);
     labels.appendChild(svgEl('text',{
       x:lp.x, y:lp.y, 'text-anchor':'middle', 'dominant-baseline':'middle',
+      transform:'rotate('+rel(d)+' '+lp.x+' '+lp.y+')',
       'font-size': name?20:12, 'font-weight': name?700:500,
       fill: name==='N' ? '#ef4444' : '#e6edf3'
     }, name || String(d).padStart(3,'0')));
