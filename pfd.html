@@ -73,7 +73,7 @@
 <script>
 (function () {
   var st = { started: false, ori: null, oriAt: null, motion: null, motAt: null, gps: null, gpsAt: null,
-    betaOff: 0, gammaOff: 0, permission: 'granted' };
+    pitchOff: 0, rollOff: 0, permission: 'granted' };
   var supported = typeof window.DeviceOrientationEvent !== 'undefined';
   if (supported && typeof DeviceOrientationEvent.requestPermission === 'function') st.permission = 'prompt';
 
@@ -119,8 +119,10 @@
     }
   });
 
+  // Calibration: the current attitude (from gravity) becomes the zero reference.
   document.getElementById('cal').addEventListener('click', function () {
-    if (st.ori && st.ori.beta != null) { st.betaOff = st.ori.beta; st.gammaOff = st.ori.gamma; }
+    var a = FCPfd.attitudeFromGravity(st.motion);
+    if (a) { st.pitchOff = a.pitch; st.rollOff = a.roll; }
   });
 
   function set(id, txt) { document.getElementById(id).textContent = txt; }
@@ -133,13 +135,15 @@
     set('status', status);
     var live = status === FCProbe.STATUS.OK && st.ori;
 
-    var pitch = live ? FCPfd.pitchDeg(st.ori.beta, st.betaOff) : null;
-    var roll = live ? FCPfd.rollDeg(st.ori.gamma, st.gammaOff) : null;
+    // Pitch and roll come from gravity (no Euler-angle singularity when the phone is upright).
+    var motionLive = st.motAt && now - st.motAt < 3000;
+    var att = motionLive ? FCPfd.attitudeFromGravity(st.motion) : null;
+    var pitch = att ? FCPfd.pitchDeg(att.pitch, st.pitchOff) : null;
+    var roll = att ? FCPfd.rollDeg(att.roll, st.rollOff) : null;
     set('pitch', fmt(pitch, 0));
     set('roll', fmt(roll, 0));
     set('hdg', live && st.ori.heading ? fmt(st.ori.heading.value, 0) : '—');
 
-    var motionLive = st.motAt && now - st.motAt < 3000;
     set('g', motionLive ? fmt(FCPfd.gForce(st.motion), 2) : '—');
 
     var gpsLive = st.gpsAt && now - st.gpsAt < 3000 && st.gps;

@@ -19,6 +19,14 @@ Kapsam: spec bölüm 3 (PFD), bölüm 3'teki yapay ufuk ve montaj kalibrasyonu m
 
 Not: Bu test sahte olaylarla yapıldı, gerçek sensör değildi.
 
+## Düzeltme: gimbal lock
+
+İlk sürüm pitch ve roll'u Euler açılarından (beta, gamma) alıyordu. Telefon dik tutulduğunda beta ≈ 90° olur ve Euler açıları birbirine karışır. Sonuç: öne-arkaya eğmek roll gibi görünüyor, kalibrasyon da tutmuyordu.
+
+Düzeltme: pitch ve roll artık yerçekimi vektöründen (`accelerationIncludingGravity`) hesaplanıyor (`FCPfd.attitudeFromGravity`). Kalibrasyon bu açıları sıfır kabul ediyor.
+
+Doğrulama: 29/29 birim testi geçti. Tarayıcıda sahte yerçekimi ile: dik duruşta 0/0, 15° öne eğme 15 olarak, −20° yana eğme −20 olarak okundu. Kalibrasyon sonrası doğru sıfırlandı.
+
 ## Bilinen eksikler (doğrulanmadı)
 
 - **Gerçek cihaz testi yapılmadı.** iPhone 17'de yapay ufkun telefonu eğdiğinizde doğru yönde hareket edip etmediği ölçülmedi. Pitch ve roll işaretlerinin yönü (yukarı/aşağı, sağ/sol) gerçek cihazda kontrol edilmeli.

@@ -55,8 +55,27 @@
     return { shiftPx: p * pxPerDeg, rotateDeg: -r };
   }
 
+  var RAD2DEG = 180 / Math.PI;
+
+  /**
+   * Pitch and roll from the gravity vector (accelerationIncludingGravity, m/s²).
+   * Phone held upright (portrait) at rest reads y ≈ +g, x ≈ 0, z ≈ 0 → pitch 0, roll 0.
+   * Unlike Euler angles (beta/gamma), this has no singularity when the phone is upright.
+   * Returns { pitch, roll } in degrees, or null when the vector is incomplete.
+   */
+  function attitudeFromGravity(acc) {
+    if (!acc) return null;
+    var x = finiteOrNull(acc.x), y = finiteOrNull(acc.y), z = finiteOrNull(acc.z);
+    if (x == null || y == null || z == null) return null;
+    return {
+      pitch: Math.atan2(z, y) * RAD2DEG,
+      roll: Math.atan2(x, y) * RAD2DEG
+    };
+  }
+
   var api = {
     G_MS2: G_MS2,
+    attitudeFromGravity: attitudeFromGravity,
     pitchDeg: pitchDeg,
     rollDeg: rollDeg,
     gForce: gForce,

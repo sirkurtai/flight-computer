@@ -22,6 +22,27 @@ test('G force is 1.0 at rest and grows with acceleration', () => {
   assert.equal(P.gForce(null), null);
 });
 
+test('gravity attitude: upright phone reads zero pitch and roll', () => {
+  const a = P.attitudeFromGravity({ x: 0, y: 9.80665, z: 0 });
+  assert.ok(Math.abs(a.pitch) < 1e-9);
+  assert.ok(Math.abs(a.roll) < 1e-9);
+});
+
+test('gravity attitude: a known tilt is recovered exactly', () => {
+  const g = 9.80665;
+  const rollTilt = P.attitudeFromGravity({ x: g * Math.sin(20 * Math.PI / 180), y: g * Math.cos(20 * Math.PI / 180), z: 0 });
+  assert.ok(Math.abs(rollTilt.roll - 20) < 1e-6);
+  assert.ok(Math.abs(rollTilt.pitch) < 1e-6);
+  const pitchTilt = P.attitudeFromGravity({ x: 0, y: g * Math.cos(15 * Math.PI / 180), z: g * Math.sin(15 * Math.PI / 180) });
+  assert.ok(Math.abs(pitchTilt.pitch - 15) < 1e-6);
+  assert.ok(Math.abs(pitchTilt.roll) < 1e-6);
+});
+
+test('gravity attitude returns null when the vector is incomplete', () => {
+  assert.equal(P.attitudeFromGravity({ x: 0, y: 9.8 }), null);
+  assert.equal(P.attitudeFromGravity(null), null);
+});
+
 test('horizon transform moves down for nose up and rotates opposite to roll', () => {
   const t = P.horizonTransform(10, 20, 600);
   assert.equal(t.shiftPx, 100);
