@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · HSI (Stage 4)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --blue:#1e6fff; --dim:#8a8a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px;
+    padding:10px 14px; font-size:15px; width:100%; }
+  .hsi { position:relative; width:100%; aspect-ratio:1; margin-top:14px; }
+  .hsi svg { width:100%; height:100%; }
+  .hdg-box { position:absolute; top:-2px; left:50%; transform:translateX(-50%);
+    background:var(--blue); color:var(--white); padding:4px 14px; border-radius:4px; font-weight:700; font-size:18px; }
+  .hdg-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; }
+  .hdg-center .big { font-size:44px; font-weight:800; }
+  .hdg-center .lbl { font-size:12px; color:var(--orange); letter-spacing:1px; }
+  .rows { margin-top:12px; font-size:14px; line-height:1.7; }
+  .rows .k { color:var(--orange); }
+  .rows .d { color:var(--dim); }
+  .note { font-size:12px; color:var(--dim); margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pusula · HSI</h1>
+  <button id="start">Pusulayı başlat (izin iste)</button>
+
+  <div class="hsi">
+    <svg viewBox="0 0 200 200" aria-label="HSI kadranı">
+      <circle cx="100" cy="100" r="96" fill="#000" stroke="#ff8c1a" stroke-width="2"/>
+      <g id="dial">
+        <g stroke="#ff8c1a" stroke-width="1" id="ticks"></g>
+        <g fill="#fff" font-size="11" text-anchor="middle" id="labels"></g>
+        <text x="100" y="22" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">N</text>
+        <text x="180" y="105" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">E</text>
+        <text x="100" y="188" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">S</text>
+        <text x="20" y="105" fill="#fff" font-size="16" font-weight="700" text-anchor="middle">W</text>
+      </g>
+    </svg>
+    <div class="hdg-box" id="box">—</div>
+    <div class="hdg-center"><div class="big" id="big">—</div><div class="lbl">HDG</div></div>
+  </div>
+
+  <div class="rows">
+    <div><span class="k">Durum:</span> <span id="status">henüz denenmedi</span></div>
+    <div><span class="k">Manyetik heading:</span> <span id="mag">—</span></div>
+    <div><span class="k">Gerçek heading:</span> <span class="d">henüz yok (manyetik sapma verisi gerekiyor)</span></div>
+    <div><span class="k">GPS track:</span> <span class="d">Stage 5'te eklenecek</span></div>
+  </div>
+  <div class="note">Değer yalnızca sensör canlı veri gönderirken gösterilir. Veri kesilirse değer gizlenir.</div>
+</main>
+
+<script src="src/probe.js"></script>
+<script src="src/hsi.js"></script>
+<script>
+(function () {
+  var STALE_CHECK_MS = 500;
+  var state = { permission: 'granted', started: false, lastEventAt: null, heading: null, eventCount: 0 };
+  var needsPermission = typeof DeviceOrientationEvent !== 'undefined' &&
+    typeof DeviceOrientationEvent.requestPermission === 'function';
+  if (needsPermission) state.permission = 'prompt';
+
+  var ns = 'http://www.w3.org/2000/svg';
+  var ticks = document.getElementById('ticks');
+  var labels = document.getElementById('labels');
+  var dial = document.getElementById('dial');
+  for (var d = 0; d < 360; d += 10) {
+    var r = d % 30 === 0 ? 12 : 6;
+    var a = (d - 90) * Math.PI / 180;
+    var l = document.createElementNS(ns, 'line');
+    l.setAttribute('x1', 100 + 96 * Math.cos(a)); l.setAttribute('y1', 100 + 96 * Math.sin(a));
+    l.setAttribute('x2', 100 + (96 - r) * Math.cos(a)); l.setAttribute('y2', 100 + (96 - r) * Math.sin(a));
+    ticks.appendChild(l);
+    if (d % 30 === 0 && d % 90 !== 0) {
+      var t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', 100 + 80 * Math.cos(a)); t.setAttribute('y', 100 + 80 * Math.sin(a) + 4);
+      t.textContent = d;
+      labels.appendChild(t);
+    }
+  }
+
+  function onOrientation(evt) {
+    var h = FCHsi.headingFromOrientation(evt);
+    if (!h) return;
+    state.heading = h.value;
+    state.lastEventAt = Date.now();
+    state.eventCount += 1;
+  }
+
+  function listen() {
+    state.started = true;
+    window.addEventListener('deviceorientation', onOrientation);
+  }
+
+  document.getElementById('start').addEventListener('click', function () {
+    // iOS: permission must be requested directly inside the tap handler.
+    if (needsPermission) {
+      DeviceOrientationEvent.requestPermission().then(function (res) {
+        state.permission = res === 'granted' ? 'granted' : 'denied';
+        if (res === 'granted') listen();
+      }).catch(function () { state.permission = 'denied'; });
+    } else {
+      listen();
+    }
+  });
+
+  function render() {
+    var now = Date.now();
+    var status = FCProbe.sensorStatus({
+      supported: typeof window.DeviceOrientationEvent !== 'undefined',
+      permission: state.permission,
+      started: state.started,
+      lastEventAt: state.lastEventAt,
+      now: now
+    });
+    document.getElementById('status').textContent = status;
+    var live = status === FCProbe.STATUS.OK && state.heading != null;
+    if (live) {
+      var rot = FCHsi.dialRotation(state.heading);
+      dial.setAttribute('transform', 'rotate(' + rot + ' 100 100)');
+      var txt = Math.round(state.heading) % 360;
+      document.getElementById('box').textContent = String(txt).padStart(3, '0') + '°';
+      document.getElementById('big').textContent = String(txt).padStart(3, '0');
+      document.getElementById('mag').textContent = String(txt).padStart(3, '0') + '°';
+    } else {
+      document.getElementById('box').textContent = '—';
+      document.getElementById('big').textContent = '—';
+      document.getElementById('mag').textContent = '—';
+    }
+  }
+
+  setInterval(render, STALE_CHECK_MS);
+  render();
+})();
+</script>
+</body>
+</html>
