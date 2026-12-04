@@ -39,4 +39,4 @@ Bu nedenle spec'in 5. bölümündeki "anlık atmosfer basıncı" maddesi bu aşa
 
 ## Sonraki adım
 
-Stage 6'yı kapatmak için sizin kararınız gerekiyor: native barometre için Apple geliştirici üyeliği alınacak mı, yoksa elle giriş ile devam mı edilecek?
+**Karar:** Elle giriş ile devam edilecek. Apple geliştirici üyeliği şu an alınmıyor, native barometre ertelendi. Stage 6 bu kapsamla kapatıldı. Spec'in "anlık atmosfer basıncı" maddesi, native barometre eklenene kadar açık kalır.
