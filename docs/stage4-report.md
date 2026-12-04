@@ -35,6 +35,12 @@ Not: Bu tarayıcı testinde pusula olayı sahte olarak üretildi, gerçek sensö
 
 Bu varsayımlar kullanıcı onayıyla değişebilir.
 
+## Gerçek cihaz testi (iPhone 17, iOS 26.7.1)
+
+- Kullanıcı gözlemi: telefon döndürüldüğünde kadran hareket ediyor. Pusula verisi gerçek cihazda geliyor.
+- Karşılaştırma: kullanıcı, değerin telefondaki bir pusula uygulamasındaki değerle aynı olduğunu bildirdi. Bu bir gözlem, sayısal bir ölçüm kaydı yok.
+- Kalibrasyon ve manyetik sapma (gerçek heading) hâlâ yok.
+
 ## Sonraki adım
 
-iPhone 17'de `hsi.html` açılıp pusula başlatılacak. Telefonu yavaşça döndürüp kadranın ve mavi kutunun hareket edip etmediği kontrol edilecek. Sonuçlar bu raporun "Gerçek sensör testi" bölümüne yazılacak.
+Telefonda gösterilen heading değerini, bir pusula uygulamasındaki değerle karşılaştırmak. Sapma büyükse bunu raporda kaydetmek.
