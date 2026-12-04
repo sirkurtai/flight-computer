@@ -542,16 +542,16 @@ function drawDial(){
     const col = (p===tgt && p.kind==='cp') ? BRIGHT_CP : KIND[p.kind].color;
     const op = faded ? 0.35 : 1;
     const c=polar(rel(b),196);
-    // Üçgen (uca doğru merkeze bakar)
+    // Üçgen: uç siyah halkadaki bearing'i gösterir, düz taban merkeze bakar
     g.appendChild(svgEl('polygon',{
       points:'0,-16 16,11 -16,11',
       fill:col, opacity:op,
       stroke: p===near ? '#ffffff' : '#0b0f14',
       'stroke-width': p===near ? 2.5 : 1.2,
-      transform:'translate('+c.x+','+c.y+') rotate('+(rel(b)+180)+')'
+      transform:'translate('+c.x+','+c.y+') rotate('+rel(b)+')'
     }));
     // Üçgenin içinde heading (yön): üçgenin ağırlık merkezine, simetrik
-    const cr=rel(b)+180;
+    const cr=rel(b);
     const tx=c.x-2.67*Math.sin(toRad(cr)), ty=c.y+2.67*Math.cos(toRad(cr));
     g.appendChild(svgEl('text',{
       x:tx, y:ty, 'text-anchor':'middle', 'dominant-baseline':'middle',
