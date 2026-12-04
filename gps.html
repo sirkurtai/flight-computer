@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · GPS (Stage 5)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px;
+    padding:10px 14px; font-size:15px; width:100%; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .tile { border:1px solid var(--orange); border-radius:8px; padding:10px; }
+  .tile h4 { margin:0 0 4px; font-size:12px; color:var(--orange); font-weight:600; letter-spacing:.5px; }
+  .tile .v { font-size:28px; font-weight:700; }
+  .tile .s { font-size:12px; color:var(--dim); }
+  .wide { grid-column:1 / -1; }
+  .status { margin-top:12px; font-size:14px; }
+  .status .k { color:var(--orange); }
+  .note { font-size:12px; color:var(--dim); margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>GPS · Stage 5</h1>
+  <button id="start">Konumu başlat (izin iste)</button>
+
+  <div class="grid">
+    <div class="tile"><h4>GS (kt)</h4><div class="v" id="gs">—</div><div class="s" id="gs-s">veri yok</div></div>
+    <div class="tile"><h4>TRK (°)</h4><div class="v" id="trk">—</div><div class="s" id="trk-s">veri yok</div></div>
+    <div class="tile"><h4>GPS ALT (ft)</h4><div class="v" id="alt">—</div><div class="s" id="alt-s">veri yok</div></div>
+    <div class="tile"><h4>DOĞRULUK (m)</h4><div class="v" id="acc">—</div><div class="s">yatay</div></div>
+    <div class="tile wide"><h4>KONUM</h4><div class="v" id="pos" style="font-size:20px">—</div></div>
+  </div>
+
+  <div class="status"><span class="k">Durum:</span> <span id="status">henüz denenmedi</span></div>
+  <div class="note">GPS irtifası barometrik irtifanın yerine geçmez; ayrı gösterilir. Veri kesilirse değerler gizlenir. Konum ilk alınmadan önce ve durum "kullanılabilir" değilken değer gösterilmez.</div>
+</main>
+
+<script src="src/probe.js"></script>
+<script src="src/gps.js"></script>
+<script>
+(function () {
+  var state = { permission: 'granted', started: false, lastEventAt: null, value: null, eventCount: 0 };
+  var supported = 'geolocation' in navigator;
+  var needsPrompt = supported; // Safari asks when watchPosition starts
+
+  function setText(id, text) { document.getElementById(id).textContent = text; }
+
+  function fmt(v, digits) {
+    return v == null ? '—' : v.toFixed(digits);
+  }
+
+  function onPosition(pos) {
+    state.value = FCGps.fromPosition(pos);
+    state.lastEventAt = Date.now();
+    state.eventCount += 1;
+  }
+
+  function onError(err) {
+    if (err && err.code === 1) state.permission = 'denied';
+  }
+
+  document.getElementById('start').addEventListener('click', function () {
+    if (!supported) return;
+    state.started = true;
+    navigator.geolocation.watchPosition(onPosition, onError,
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  });
+
+  function render() {
+    var status = FCProbe.sensorStatus({
+      supported: supported,
+      permission: state.permission,
+      started: state.started,
+      lastEventAt: state.lastEventAt,
+      now: Date.now()
+    });
+    document.getElementById('status').textContent = status;
+    var live = status === FCProbe.STATUS.OK && state.value;
+    var v = live ? state.value : null;
+    setText('gs', v ? fmt(v.groundSpeedKt, 0) : '—');
+    setText('gs-s', v && v.groundSpeedKt == null ? 'hız sağlanmadı' : (live ? 'kullanılabilir' : status));
+    setText('trk', v ? fmt(v.trackDeg, 0) : '—');
+    setText('trk-s', v && v.trackDeg == null ? 'hareket yok ya da yön yok' : (live ? 'kullanılabilir' : status));
+    setText('alt', v ? fmt(v.gpsAltitudeFt, 0) : '—');
+    setText('alt-s', v && v.gpsAltitudeFt == null ? 'irtifa sağlanmadı' : (live ? 'GPS irtifası' : status));
+    setText('acc', v ? fmt(v.accuracyM, 0) : '—');
+    setText('pos', v && v.latitude != null ? fmt(v.latitude, 4) + ', ' + fmt(v.longitude, 4) : '—');
+  }
+
+  setInterval(render, 500);
+  render();
+})();
+</script>
+</body>
+</html>
