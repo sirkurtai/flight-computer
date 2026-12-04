@@ -17,8 +17,13 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)
 body{padding:16px;min-height:100%}
 h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
 h2{font-size:15px;margin:0 0 10px;font-weight:650}
+summary{cursor:pointer;font-size:15px;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'▾';color:var(--muted);font-size:14px}
+details[open] > summary{margin-bottom:10px}
+details[open] > summary::after{content:'▴'}
 .app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.dial{position:relative;width:min(86vw,480px);aspect-ratio:1;margin:18px auto 22px;user-select:none;-webkit-user-select:none}
+.dial{position:sticky;top:6px;z-index:5;width:min(64vw,340px);aspect-ratio:1;margin:0 auto 8px;user-select:none;-webkit-user-select:none}
 .ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .map{position:absolute;left:11.2%;top:11.2%;width:77.6%;height:77.6%;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
 .map canvas{display:block;width:100%;height:100%}
@@ -80,7 +85,8 @@ input:disabled,select:disabled{opacity:.45}
     </div>
   </div>
 
-  <div class="card">
+  <details class="card" open>
+    <summary>Nokta ekle ve harita</summary>
     <div class="bar" id="modes" role="group" aria-label="Eklenecek nokta türü"></div>
     <div class="bar" style="margin-top:10px">
       <button class="btn small" id="undo">Geri al</button>
@@ -96,10 +102,10 @@ input:disabled,select:disabled{opacity:.45}
       <button class="btn small" id="goto">Git</button>
     </div>
     <p class="note">Bir tür seçip haritaya dokunun. Acil meydanı birden fazla ekleyebilirsiniz. Sürükleyerek kaydırın, tekerlekle ya da + / − ile yakınlaştırın. Uydu görüntüsü Esri World Imagery'den (Esri, Maxar, Earthstar Geographics) alınır.</p>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>Uçuş simülatörü</h2>
+  <details class="card" open>
+    <summary>Uçuş simülatörü</summary>
     <div class="bar">
       <button class="btn small" id="simToggle">Uçağı başlat</button>
       <button class="btn small simctl" id="simPlay" disabled>Oynat</button>
@@ -138,15 +144,15 @@ input:disabled,select:disabled{opacity:.45}
       <div id="simNear"></div>
     </div>
     <p class="note">Uçağı haritada parmakla sürükleyerek konumunu değiştirebilirsiniz. Pusulada kırmızı çizgi uçağın anlık yönünü, renkli üçgenler noktaların uçaktan görünen yönünü gösterir.</p>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>Yazdıklarım: rota noktaları</h2>
+  <details class="card" open>
+    <summary>Yazdıklarım: rota noktaları</summary>
     <div id="list"></div>
-  </div>
+  </details>
 
-  <div class="card">
-    <h2>Rota özeti</h2>
+  <details class="card" open>
+    <summary>Rota özeti</summary>
     <div class="sum">
       <div><div class="k">Toplam mesafe</div><div class="v" id="tNm">—</div></div>
       <div><div class="k">Toplam (km)</div><div class="v" id="tKm">—</div></div>
@@ -154,7 +160,7 @@ input:disabled,select:disabled{opacity:.45}
       <div><div class="k">Planlanan hız (kt)</div><input type="number" id="speed" min="10" max="600" step="5" style="width:110px"></div>
       <div class="wide"><div class="k">Acil meydanlar (varıştan)</div><div id="altInfo"></div></div>
     </div>
-  </div>
+  </details>
 </div>
 
 <script>
@@ -440,8 +446,7 @@ function draw(){
     let col=KIND[p.kind].color, alpha=1, hi=false, glow=false;
     if(p.kind==='cp'){
       const ci=state.cps.indexOf(p);
-      if(ci<nx) alpha=0.35;
-      else if(ci===nx){ col=BRIGHT_CP; hi=true; glow=true; }
+      if(ci===nx){ col=BRIGHT_CP; hi=true; glow=true; } else alpha=0.35;
     }
     if(p.kind==='alt' && p!==near) alpha=0.35;
     ctx.save();
@@ -483,8 +488,7 @@ function drawDial(){
     let col=KIND[p.kind].color, op=1;
     if(p.kind==='cp'){
       const ci=state.cps.indexOf(p), nx=sim?sim.nextIdx:0;
-      if(ci<nx) op=0.35;
-      else if(ci===nx) col=BRIGHT_CP;
+      if(ci===nx) col=BRIGHT_CP; else op=0.35;
     }
     if(p.kind==='alt' && p!==near) op=0.35;
     const tp=polar(b,262);
