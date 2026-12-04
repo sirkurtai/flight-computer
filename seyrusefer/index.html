@@ -60,6 +60,10 @@ input.name{width:100%;font-weight:600}
 .sum .wide div{font-variant-numeric:tabular-nums;font-size:13px;line-height:1.6}
 .empty{color:var(--muted);font-size:13px;margin:4px 0}
 .note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+.sugg{margin-top:6px;max-height:240px;overflow:auto;border:1px solid #2a3442;border-radius:10px}
+.sugg button{display:block;width:100%;text-align:left;padding:10px 12px;background:none;border:0;border-bottom:1px solid #1f2935;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.sugg button:last-child{border-bottom:0}
+.sugg p{margin:0;padding:10px 12px}
 .note.warn{color:#fcd34d}
 input:disabled,select:disabled{opacity:.45}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -85,21 +89,17 @@ input:disabled,select:disabled{opacity:.45}
   <details class="card" open>
     <summary>Nokta ekle ve harita</summary>
     <div class="bar" id="modes" role="group" aria-label="Eklenecek nokta türü"></div>
-    <div class="field" style="align-items:stretch">
-      <label for="airportRole">Meydan türü</label>
+    <div class="field">
+      <label for="airportRole">Tür</label>
       <select id="airportRole">
         <option value="dep">Kalkış</option>
         <option value="arr">Varış</option>
         <option value="alt">Alternatif</option>
       </select>
+      <input id="airportSearch" type="text" placeholder="ICAO kodu, şehir veya meydan adı" autocomplete="off" disabled aria-label="Meydan ara">
     </div>
+    <div id="airportSugg" class="sugg" hidden></div>
     <div class="field">
-      <label for="airportSearch">Meydan ara</label>
-      <input id="airportSearch" type="text" placeholder="ICAO kodu, şehir veya meydan adı" autocomplete="off" disabled>
-    </div>
-    <div class="field">
-      <label for="airportSelect">Meydan seç</label>
-      <select id="airportSelect" style="flex:1;max-width:100%" disabled><option value="">Meydan listesi yükleniyor…</option></select>
       <button class="btn small" id="airportReload" type="button" hidden>Yenile</button>
     </div>
     <p id="airportStatus" class="note" role="status"></p>
@@ -454,6 +454,8 @@ function draw(){
   const nx = sim ? sim.nextIdx : 0;
   allPts().forEach(p=>{
     if(p.kind==='alt' && !altVisible(p,near)) return;
+    // Geçilen CP: yalnızca en son geçileni silik göster; bir sonraki CP geçilince kaldır
+    if(p.kind==='cp' && sim && state.cps.indexOf(p) < nx-1) return;
     const s=P(p);
     let col=KIND[p.kind].color, alpha=1, hi=false, glow=false;
     if(p.kind==='cp'){
@@ -1006,14 +1008,19 @@ function parseAirports(csv){
 function airportNorm(x){return String(x).toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();}
 function renderAirportOptions(){
   const q=airportNorm($('airportSearch').value);
-  const sel=$('airportSelect');sel.replaceChildren(new Option('Meydan seçiniz…',''));
-  let filtered=q.length>=2 ? airportRows.filter(a=>airportNorm(a.code+' '+a.name+' '+a.city+' '+a.country).includes(q)) : [];
-  const total=filtered.length;
-  filtered.slice(0,150).forEach(a=>sel.add(new Option(a.code+' – '+a.name+(a.city?' ('+a.city+')':''),a.code)));
-  if(q.length<2)sel.options[0].textContent='En az 2 harf yazın';
-  else if(!total)sel.options[0].textContent='Meydan bulunamadı';
-  else if(total>150)sel.options[0].textContent='İlk 150 sonuç ('+total+' eşleşme); daha fazlası için arama yapın';
-  sel.disabled=!filtered.length;
+  const box=$('airportSugg');
+  box.textContent='';
+  const filtered = q.length>=2 ? airportRows.filter(a=>airportNorm(a.code+' '+a.name+' '+a.city+' '+a.country).includes(q)) : [];
+  filtered.slice(0,30).forEach(a=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=a.code+' – '+a.name+(a.city?' ('+a.city+')':'');
+    b.addEventListener('click',()=>markAirport(a.code));
+    box.appendChild(b);
+  });
+  if(q.length>=2 && !filtered.length) box.appendChild(Object.assign(document.createElement('p'),{className:'note',textContent:'Meydan bulunamadı'}));
+  if(filtered.length>30) box.appendChild(Object.assign(document.createElement('p'),{className:'note',textContent:'İlk 30 sonuç ('+filtered.length+' eşleşme). Daha fazlası için yazmaya devam edin.'}));
+  box.hidden=!box.childNodes.length;
   $('airportSearch').disabled=!airportRows.length;
 }
 async function loadAirports(force=false){
@@ -1044,7 +1051,6 @@ async function loadAirports(force=false){
     }catch(e){}finally{clearTimeout(timer);}
   }
   $('airportStatus').textContent=airportRows.length?'Bağlantı kurulamadı; cihazdaki test verisi kullanılıyor.':'Meydan listesi yüklenemedi. Yenile düğmesini kullanın; elle nokta ekleme çalışır.';
-  if(!airportRows.length)$('airportSelect').options[0].textContent='Liste yüklenemedi';
   airportsLoading=false;$('airportReload').hidden=false;
 }
 function markAirport(code){
@@ -1063,7 +1069,8 @@ function markAirport(code){
   });
   syncCenterField();
   $('airportStatus').textContent=a.code+' – '+a.name+' haritada işaretlendi.';
-  $('airportSelect').value='';
+  $('airportSearch').value='';
+  renderAirportOptions();
 }
 $('airportSearch').addEventListener('input',()=>{
   renderAirportOptions();
@@ -1076,7 +1083,6 @@ $('airportSearch').addEventListener('keydown',e=>{
   const c=$('airportSearch').value.trim().toUpperCase();
   if(/^[A-Z]{4}$/.test(c)&&airportRows.some(a=>a.code===c))markAirport(c);
 });
-$('airportSelect').addEventListener('change',e=>markAirport(e.target.value));
 $('airportReload').addEventListener('click',()=>loadAirports(true));
 
 /* ---------- Kontroller ---------- */
