@@ -440,6 +440,7 @@ function draw(){
       if(ci===nx){ col=BRIGHT_CP; hi=true; glow=true; } else alpha=0.35;
     }
     if(p.kind==='alt' && p!==near) alpha=0.35;
+    if(p.kind==='arr' && nx < state.cps.length) alpha=0.35;
     ctx.save();
     ctx.globalAlpha=alpha;
     if(glow){ ctx.shadowColor=BRIGHT_CP; ctx.shadowBlur=14; }
@@ -468,7 +469,18 @@ function drawDial(){
   const hdg = sim ? sim.hdg : 0;
   const rel = b => (b - hdg + 360) % 360;
   $('ticks').setAttribute('transform','rotate('+(-hdg)+' 250 250)');
-  $('labels').setAttribute('transform','rotate('+(-hdg)+' 250 250)');
+  // Derece rakamları düz (dönmeden) yazılır; konumları uçağın yönüne göre değişir
+  const labels=$('labels');
+  labels.textContent='';
+  for(let d=0; d<360; d+=30){
+    const name={0:'N',90:'E',180:'S',270:'W'}[d];
+    const lp=polar(rel(d),208);
+    labels.appendChild(svgEl('text',{
+      x:lp.x, y:lp.y, 'text-anchor':'middle', 'dominant-baseline':'middle',
+      'font-size': name?20:12, 'font-weight': name?700:500,
+      fill: name==='N' ? '#ef4444' : '#e6edf3'
+    }, name || String(d).padStart(3,'0')));
+  }
   if(!ref) return;
   // Uçağın anlık yönü (kırmızı çizgi)
   if(sim){
@@ -489,11 +501,13 @@ function drawDial(){
   const second=ranked.find(a=>a!==near) || null;
   const tgt = sim ? nextTarget() : (state.cps[0] || state.arr || null);
   const afterCp = state.cps[(sim ? sim.nextIdx : 0) + 1] || null;
-  const shown = new Set([tgt, near, afterCp, second].filter(Boolean));
+  const shown = new Set([tgt, near, afterCp, second, state.arr].filter(Boolean));
+  // Varış: son CP geçilene kadar silik, sonra parlak
+  const arrBright = (sim ? sim.nextIdx : 0) >= state.cps.length;
 
   allPts().forEach(p=>{
     if(!shown.has(p)) return;
-    const faded = p!==tgt && p!==near;     // sonraki CP ve ikinci acil meydan silik
+    const faded = p!==tgt && p!==near && !(p===state.arr && arrBright);  // sonraki CP, ikinci acil meydan ve varış (son CP öncesi) silik
     const b=brg(ref,p), d=distNm(ref,p);
     const col = (p===tgt && p.kind==='cp') ? BRIGHT_CP : KIND[p.kind].color;
     const op = faded ? 0.35 : 1;
