@@ -22,7 +22,7 @@ h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
 .dial{width:min(calc(100vw - 16px),560px,70dvh)}
 .ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .over{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none}
-.map{position:absolute;left:12.67%;top:12.67%;width:74.67%;height:74.67%;z-index:2;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
+.map{position:absolute;left:5.2%;top:5.2%;width:89.6%;height:89.6%;z-index:2;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
 .map canvas{display:block;width:100%;height:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
 h2{font-size:15px;margin:0 0 10px;font-weight:650}
@@ -75,7 +75,7 @@ input:disabled,select:disabled{opacity:.45}
 <body>
 <div class="app">
   <div class="dial" id="dial">
-    <svg class="ring" viewBox="-50 -50 600 600" aria-hidden="true">
+    <svg class="ring" viewBox="0 0 500 500" aria-hidden="true">
       <circle cx="250" cy="250" r="248" fill="#121820" stroke="#3a4450" stroke-width="2"/>
       <circle cx="250" cy="250" r="224" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
       <g id="ticks"></g>
@@ -84,13 +84,13 @@ input:disabled,select:disabled{opacity:.45}
     <div class="map" id="map">
       <canvas id="cv"></canvas>
     </div>
-    <svg class="over" width="100%" height="100%" viewBox="-50 -50 600 600" aria-hidden="true">
+    <svg class="over" width="100%" height="100%" viewBox="0 0 500 500" aria-hidden="true">
       <g id="marks" font-family="system-ui,sans-serif"></g>
     </svg>
   </div>
 
   <div class="panel">
-  <h1>Seyrüsefer Planlayıcı</h1>
+  <h1>Seyrüsefer Planlayıcı <span style="font-size:12px;color:var(--muted);font-weight:500">sürüm 2026-12-04 22:12</span></h1>
   <details class="card" open>
     <summary>Nokta ekle ve harita</summary>
     <div class="bar" id="modes" role="group" aria-label="Eklenecek nokta türü"></div>
