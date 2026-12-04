@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · Altimetre (Stage 6)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  label { display:block; font-size:13px; color:var(--orange); margin-top:12px; }
+  input, select { width:100%; background:#111; color:var(--white); border:1px solid #333;
+    border-radius:8px; padding:10px; font-size:16px; margin-top:4px; }
+  .modes { display:flex; gap:6px; margin-top:12px; }
+  .modes button { flex:1; background:none; color:var(--dim); border:1px solid #333; border-radius:8px; padding:10px; font-size:15px; }
+  .modes button.on { color:var(--orange); border-color:var(--orange); }
+  .tile { border:1px solid var(--orange); border-radius:8px; padding:12px; margin-top:14px; }
+  .tile h4 { margin:0 0 4px; font-size:12px; color:var(--orange); font-weight:600; letter-spacing:.5px; }
+  .tile .v { font-size:36px; font-weight:700; }
+  .tile .s { font-size:12px; color:var(--dim); margin-top:4px; }
+  .warn { font-size:12px; color:var(--orange); margin-top:12px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Altimetre · Stage 6</h1>
+
+  <label for="p">Atmosfer basıncı (hPa) — elle girilir</label>
+  <input id="p" inputmode="decimal" placeholder="örn. 1021,16">
+
+  <label for="unit">Birim</label>
+  <select id="unit"><option value="hpa">hPa</option><option value="inhg">inHg</option></select>
+
+  <label for="qnh">QNH (hPa) — deniz seviyesi ayarı</label>
+  <input id="qnh" inputmode="decimal" placeholder="örn. 1013,25">
+
+  <label for="qfe">QFE referans basıncı (hPa) — saha basıncı</label>
+  <input id="qfe" inputmode="decimal" placeholder="örn. 1000">
+
+  <div class="modes">
+    <button data-m="QNH" class="on">QNH</button>
+    <button data-m="QFE">QFE</button>
+    <button data-m="STD">STD</button>
+  </div>
+
+  <div class="tile">
+    <h4 id="label">İRTİFA (ft)</h4>
+    <div class="v" id="alt">—</div>
+    <div class="s" id="src">Basınç kaynağı: elle girildi, doğrulanmadı</div>
+  </div>
+
+  <div class="tile">
+    <h4>BASINÇ İRTİFASI (ft)</h4>
+    <div class="v" id="pa" style="font-size:24px">—</div>
+  </div>
+
+  <div class="warn">Basınç elle girilir. Cihaz barometresi bu sayfada okunmaz. Uygulamanın ürettiği basınç doğrulanmadan uçuş amacıyla kullanılmamalıdır. Bu bir sertifikalı gösterge değildir.<br><br>Basınçlı bir uçakta telefonun barometresi kabin basıncını ölçer, dış basıncı değil. Bu değer irtifa göstergesi olarak kullanılmamalıdır.</div>
+</main>
+
+<script src="src/baro.js"></script>
+<script>
+(function () {
+  var mode = 'QNH';
+  function num(id) {
+    var raw = document.getElementById(id).value.replace(',', '.');
+    var v = parseFloat(raw);
+    return isFinite(v) ? v : null;
+  }
+  function pressureHpa() {
+    var p = num('p');
+    if (p == null) return null;
+    return document.getElementById('unit').value === 'inhg' ? FCBaro.inHgToHpa(p) : p;
+  }
+  function toHpaIfGiven(id) {
+    var v = num(id);
+    if (v == null) return null;
+    return document.getElementById('unit').value === 'inhg' ? FCBaro.inHgToHpa(v) : v;
+  }
+  function render() {
+    var p = pressureHpa();
+    var setting = FCBaro.settingFor(mode, toHpaIfGiven('qnh'), toHpaIfGiven('qfe'));
+    var alt = (p == null || setting == null) ? null : FCBaro.indicatedAltitudeFt(p, setting);
+    var pa = p == null ? null : FCBaro.pressureAltitudeFt(p);
+    document.getElementById('label').textContent = mode === 'QFE' ? 'YÜKSEKLİK (QFE, ft)' : (mode === 'STD' ? 'PA (STD, ft)' : 'İRTİFA (QNH, ft)');
+    document.getElementById('alt').textContent = alt == null ? '—' : Math.round(alt).toLocaleString('tr-TR');
+    document.getElementById('pa').textContent = pa == null ? '—' : Math.round(pa).toLocaleString('tr-TR');
+  }
+  document.querySelectorAll('.modes button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      mode = b.dataset.m;
+      document.querySelectorAll('.modes button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      render();
+    });
+  });
+  ['p', 'unit', 'qnh', 'qfe'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', render);
+    document.getElementById(id).addEventListener('change', render);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
