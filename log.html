@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uçuş Bilgisayarı · LOG (Stage 10)</title>
+<style>
+  :root { --bg:#000; --orange:#ff8c1a; --white:#fff; --dim:#8a8a8a; --red:#ff3b30; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--white);
+    font-family:-apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:12px; }
+  h1 { font-size:18px; color:var(--orange); margin:0 0 8px; }
+  button { background:none; color:var(--orange); border:1px solid var(--orange); border-radius:8px;
+    padding:10px; font-size:14px; width:100%; }
+  button.stop { color:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.4; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .out { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:12px; }
+  .tile { border:1px solid var(--orange); border-radius:6px; padding:6px; }
+  .tile h4 { margin:0; font-size:10px; color:var(--orange); font-weight:600; letter-spacing:.4px; }
+  .tile .v { font-size:20px; font-weight:700; }
+  .tile .s { font-size:10px; color:var(--dim); }
+  .note { font-size:11px; color:var(--dim); margin-top:10px; line-height:1.5; }
+  .rec { color:var(--red); font-weight:700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LOG · Stage 10</h1>
+  <div class="row">
+    <button id="start">Kaydı başlat</button>
+    <button id="stop" class="stop" disabled>Kaydı durdur</button>
+  </div>
+  <div class="row">
+    <button id="csv" disabled>CSV indir</button>
+    <button id="json" disabled>JSON indir</button>
+  </div>
+  <div class="row">
+    <button id="gpx" disabled>GPX indir</button>
+    <button id="clear" disabled>Kaydı sil</button>
+  </div>
+
+  <div class="out">
+    <div class="tile"><h4>DURUM</h4><div class="v" id="state">Hazır</div></div>
+    <div class="tile"><h4>NOKTA</h4><div class="v" id="count">0</div></div>
+    <div class="tile"><h4>SÜRE (dk)</h4><div class="v" id="dur">0</div></div>
+    <div class="tile"><h4>MESAFE (NM)</h4><div class="v" id="dist">0,0</div></div>
+    <div class="tile"><h4>MAKS GS (kt)</h4><div class="v" id="maxgs">—</div></div>
+    <div class="tile"><h4>SON GPS İRT. (ft)</h4><div class="v" id="alt">—</div></div>
+  </div>
+
+  <p class="note">
+    Kayıt sayfa açıkken çalışır; telefon kilitlenirse veya sayfa arka plana geçerse kayıt durabilir.
+    Kayıt tarayıcıda tutulur, kapatınca kaybolur: bitince mutlaka indirin.
+    Barometrik irtifa ve IAS bu aşamada boş bırakılır (elle giriş ve manuel hız girişi sonraki iterasyonda).
+  </p>
+</main>
+
+<script src="src/gps.js"></script>
+<script src="src/log.js"></script>
+<script src="src/nav.js"></script>
+<script>
+(function () {
+  var st = { points: [], watchId: null, lastGs: null, lastAlt: null, dist: 0 };
+
+  function set(id, t) { document.getElementById(id).textContent = t; }
+  function setButtons() {
+    var rec = st.watchId != null, has = st.points.length > 0;
+    document.getElementById('start').disabled = rec;
+    document.getElementById('stop').disabled = !rec;
+    ['csv', 'json', 'gpx', 'clear'].forEach(function (id) {
+      document.getElementById(id).disabled = rec || !has;
+    });
+    set('state', rec ? 'KAYIT' : (has ? 'Durdu' : 'Hazır'));
+    document.getElementById('state').className = 'v' + (rec ? ' rec' : '');
+  }
+  function refresh() {
+    var s = FCLog.summary(st.points);
+    set('count', String(s.count));
+    set('dur', s.durationMin.toFixed(1));
+    set('dist', s.distanceNm.toFixed(1).replace('.', ','));
+    set('maxgs', s.maxGsKt == null ? '—' : Math.round(s.maxGsKt).toString());
+    set('alt', st.lastAlt == null ? '—' : Math.round(st.lastAlt).toString());
+  }
+
+  function onPos(pos) {
+    var v = FCGps.fromPosition(pos);
+    st.lastAlt = v.gpsAltitudeFt;
+    var before = st.points.length;
+    st.points = FCLog.append(st.points, {
+      t: v.timestamp, lat: v.latitude, lon: v.longitude,
+      gpsAltFt: v.gpsAltitudeFt, gsKt: v.groundSpeedKt, trackDeg: v.trackDeg,
+      baroAltFt: null, hdgDeg: null, ias: null
+    });
+    if (st.points.length !== before) refresh();
+  }
+
+  document.getElementById('start').addEventListener('click', function () {
+    if (!navigator.geolocation) return;
+    st.watchId = navigator.geolocation.watchPosition(onPos, function () {},
+      { enableHighAccuracy: true, maximumAge: 0 });
+    setButtons();
+  });
+  document.getElementById('stop').addEventListener('click', function () {
+    if (st.watchId != null) navigator.geolocation.clearWatch(st.watchId);
+    st.watchId = null;
+    setButtons(); refresh();
+  });
+  document.getElementById('clear').addEventListener('click', function () {
+    if (!confirm('Kayıt silinsin mi? Bu işlem geri alınamaz.')) return;
+    st.points = []; setButtons(); refresh();
+  });
+
+  function download(name, text, mime) {
+    var blob = new Blob([text], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+  var stamp = function () { return new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19); };
+  document.getElementById('csv').addEventListener('click', function () {
+    download('ucus-' + stamp() + '.csv', FCLog.toCSV(st.points), 'text/csv');
+  });
+  document.getElementById('json').addEventListener('click', function () {
+    download('ucus-' + stamp() + '.json', FCLog.toJSON(st.points), 'application/json');
+  });
+  document.getElementById('gpx').addEventListener('click', function () {
+    download('ucus-' + stamp() + '.gpx', FCLog.toGPX(st.points, 'Uçuş ' + stamp()), 'application/gpx+xml');
+  });
+
+  setButtons(); refresh();
+})();
+</script>
+</body>
+</html>
