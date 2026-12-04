@@ -109,6 +109,7 @@ input:disabled,select:disabled{opacity:.45}
       <button class="btn small simctl" id="simPlay" disabled>Oynat</button>
       <button class="btn small simctl" id="simReset" disabled>Başa al</button>
       <label class="lbl" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="simFollow" class="simctl" disabled> Takip et</label>
+      <label class="lbl" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="apOn" class="simctl" disabled> Otomatik rota</label>
       <select id="simScale" class="simctl" aria-label="Zaman hızı" disabled>
         <option value="1">1×</option>
         <option value="5">5×</option>
@@ -134,7 +135,7 @@ input:disabled,select:disabled{opacity:.45}
       <span id="simSpdVal" class="lbl" style="min-width:56px;text-align:right">—</span>
     </div>
     <div class="sim-row">
-      <button class="btn small simctl" id="simNextBtn" disabled>Sonraki noktaya yönel</button>
+      <button class="btn small simctl" id="simNextBtn" disabled>Noktaya yönel ve rotayı sürdür</button>
     </div>
     <div class="readout">
       <div class="big" id="simRead">Uçak yok. "Uçağı başlat" ile ekleyin.</div>
@@ -180,6 +181,7 @@ const DEFAULT_CENTER = {lat:32.8941, lon:13.2761};
 const R_NM = 3440.065, KM_PER_NM = 1.852, TS = 256;
 const NS = 'http://www.w3.org/2000/svg';
 const BRIGHT_CP = '#60a5fa';
+const TURN_RATE = 3;   // derece/saniye (gerçek uçaklardaki standart dönüş hızı)
 let showAllAlts = false;
 // En yakın acil meydan her zaman görünür; diğerleri yalnızca düğme açıkken.
 function altVisible(a, near){ return showAllAlts || a===near; }
@@ -684,9 +686,10 @@ function afterChange(){
 function startSim(){
   const s=state.dep || state.center;
   sim={lat:s.lat, lon:s.lon, hdg:0, kts:Number($('simSpd').value)||120,
-       running:false, scale:Number($('simScale').value)||1, nextIdx:0, follow:true, arrived:false};
+       running:false, scale:Number($('simScale').value)||1, nextIdx:0, follow:true, arrived:false, ap:true, cmd:0};
   const t=nextTarget();
   if(t) sim.hdg=Math.round(brg(sim,t))%360;
+  sim.cmd=sim.hdg;
   state.center={lat:sim.lat, lon:sim.lon};
   afterChange();
 }
@@ -711,10 +714,30 @@ function checkPass(){
     else { sim.arrived=true; sim.running=false; }
   }
 }
+// Otomatik rota: bir sonraki hedefe giden bacağa yönel, rotadan saparsa bacağa geri dön
+function apCommand(){
+  const t=nextTarget();
+  if(!t) return sim.hdg;
+  const ti = t===state.arr ? state.cps.length : sim.nextIdx;
+  const prev = ti>0 ? state.cps[ti-1] : state.dep;
+  if(!prev) return brg(sim,t);
+  const legB = brg(prev,t);
+  const d13 = distNm(prev,sim)/R_NM;
+  const th13 = toRad(brg(prev,sim)), th12 = toRad(legB);
+  const xte = Math.asin(Math.sin(d13)*Math.sin(th13-th12))*R_NM;   // nm, + = rotanın sağında
+  const corr = Math.max(-45, Math.min(45, -xte*15));
+  return (legB + corr + 360) % 360;
+}
 function simTick(ts){
   if(!sim || !sim.running){ simRaf=0; return; }
   const dt = lastFrame==null ? 0 : Math.min(0.1,(ts-lastFrame)/1000);
   lastFrame=ts;
+  // Yönelme: komut başına sınırlı dönüş hızıyla yumuşak dönüş
+  if(sim.ap) sim.cmd = apCommand();
+  const simDt = dt*sim.scale;
+  const diff = ((sim.cmd - sim.hdg + 540)%360)-180;
+  const step = Math.max(-TURN_RATE*simDt, Math.min(TURN_RATE*simDt, diff));
+  sim.hdg = (sim.hdg + step + 360) % 360;
   let rem = sim.kts/3600*dt*sim.scale;
   while(rem>1e-7 && sim && sim.running){
     const s=Math.min(0.05,rem);
@@ -744,6 +767,7 @@ function resetSim(){
   sim.nextIdx=0; sim.arrived=false; sim.running=false;
   const t=nextTarget();
   if(t) sim.hdg=Math.round(brg(sim,t))%360;
+  sim.cmd=sim.hdg; sim.ap=true;
   if(sim.follow) state.center={lat:sim.lat, lon:sim.lon};
   afterChange();
 }
@@ -759,8 +783,9 @@ function updateSimUI(){
   }
   $('simFollow').checked = sim.follow;
   $('simScale').value = String(sim.scale);
-  $('hdgSlider').value = String(Math.round(sim.hdg)%360);
+  $('hdgSlider').value = String(Math.round(sim.cmd)%360);
   $('hdgVal').textContent = pad3(sim.hdg)+'°';
+  $('apOn').checked = sim.ap;
   $('simSpd').value = String(sim.kts);
   $('simSpdVal').textContent = sim.kts+' kt';
   $('simRead').textContent = 'HDG '+pad3(sim.hdg)+'°  ·  GS '+sim.kts+' kt  ·  '+fmtCoord(sim.lat,sim.lon);
@@ -970,13 +995,15 @@ $('simScale').addEventListener('change',e=>{ if(sim) sim.scale=Number(e.target.v
 document.querySelectorAll('[data-d]').forEach(b=>{
   b.addEventListener('click',()=>{
     if(!sim) return;
-    sim.hdg=(sim.hdg+Number(b.dataset.d)+360)%360;
+    sim.cmd=(sim.cmd+Number(b.dataset.d)+360)%360;
+    sim.ap=false;
     scheduleDraw(); updateSimUI();
   });
 });
 $('hdgSlider').addEventListener('input',e=>{
   if(!sim) return;
-  sim.hdg=Number(e.target.value);
+  sim.cmd=Number(e.target.value);
+  sim.ap=false;
   scheduleDraw(); updateSimUI();
 });
 $('simSpd').addEventListener('input',e=>{
@@ -987,8 +1014,14 @@ $('simSpd').addEventListener('input',e=>{
 $('simNextBtn').addEventListener('click',()=>{
   const t=nextTarget();
   if(!sim || !t) return;
-  sim.hdg=Math.round(brg(sim,t))%360;
+  sim.cmd=Math.round(brg(sim,t))%360;
+  sim.ap=true;   // hedefe dön, sonra otomatik rotaya devam et
   scheduleDraw(); updateSimUI();
+});
+$('apOn').addEventListener('change',e=>{
+  if(!sim) return;
+  sim.ap=e.target.checked;
+  updateSimUI();
 });
 
 /* ---------- Başlangıç ---------- */
