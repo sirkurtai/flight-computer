@@ -69,7 +69,8 @@
     if (x == null || y == null || z == null) return null;
     return {
       pitch: Math.atan2(z, y) * RAD2DEG,
-      roll: Math.atan2(x, y) * RAD2DEG
+      // Roll uses the magnitude of the non-x part, so pitch does not inflate it.
+      roll: Math.atan2(x, Math.sqrt(y * y + z * z)) * RAD2DEG
     };
   }
 

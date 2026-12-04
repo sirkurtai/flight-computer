@@ -25,7 +25,9 @@ Not: Bu test sahte olaylarla yapıldı, gerçek sensör değildi.
 
 Düzeltme: pitch ve roll artık yerçekimi vektöründen (`accelerationIncludingGravity`) hesaplanıyor (`FCPfd.attitudeFromGravity`). Kalibrasyon bu açıları sıfır kabul ediyor.
 
-Doğrulama: 29/29 birim testi geçti. Tarayıcıda sahte yerçekimi ile: dik duruşta 0/0, 15° öne eğme 15 olarak, −20° yana eğme −20 olarak okundu. Kalibrasyon sonrası doğru sıfırlandı.
+İkinci düzeltme: roll `atan2(x, y)` yerine `atan2(x, √(y²+z²))` ile hesaplanıyor. Eski formül öne eğimden roll'u şişiriyordu. Yeni testte 40° öne eğimde roll 0 kalıyor.
+
+Doğrulama: 30/30 birim testi geçti. Tarayıcıda sahte yerçekimi ile: dik duruşta 0/0, 15° öne eğme 15 olarak, −20° yana eğme −20 olarak okundu. Kalibrasyon sonrası doğru sıfırlandı.
 
 ## Bilinen eksikler (doğrulanmadı)
 

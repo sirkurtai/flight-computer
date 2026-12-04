@@ -38,6 +38,23 @@ test('gravity attitude: a known tilt is recovered exactly', () => {
   assert.ok(Math.abs(pitchTilt.roll) < 1e-6);
 });
 
+test('gravity roll is not inflated by pitch', () => {
+  const g = 9.80665;
+  const t = 40 * Math.PI / 180;
+  // Pure pitch 40°: roll must stay 0 (the old formula gave a non-zero value here).
+  const pure = P.attitudeFromGravity({ x: 0, y: g * Math.cos(t), z: g * Math.sin(t) });
+  assert.ok(Math.abs(pure.pitch - 40) < 1e-6);
+  assert.ok(Math.abs(pure.roll) < 1e-6);
+  // Pure roll 20° while the phone is nose-down 40°: roll still reads 20.
+  const r = 20 * Math.PI / 180;
+  const mixed = P.attitudeFromGravity({
+    x: g * Math.sin(r),
+    y: g * Math.cos(r) * Math.cos(t),
+    z: g * Math.cos(r) * Math.sin(t)
+  });
+  assert.ok(Math.abs(mixed.roll - 20) < 1e-6);
+});
+
 test('gravity attitude returns null when the vector is incomplete', () => {
   assert.equal(P.attitudeFromGravity({ x: 0, y: 9.8 }), null);
   assert.equal(P.attitudeFromGravity(null), null);
