@@ -1,5 +1,26 @@
-const CACHE = 'fc-stage1-v1';
-const SHELL = ['./', './index.html', './src/probe.js', './src/app.js', './manifest.json'];
+const CACHE = 'fc-v2';
+const SHELL = [
+  './',
+  './index.html',
+  './hsi.html',
+  './gps.html',
+  './baro.html',
+  './pfd.html',
+  './nav.html',
+  './e6b.html',
+  './log.html',
+  './manifest.json',
+  './src/probe.js',
+  './src/app.js',
+  './src/hsi.js',
+  './src/gps.js',
+  './src/baro.js',
+  './src/pfd.js',
+  './src/nav.js',
+  './src/e6b.js',
+  './src/log.js',
+  './src/sw-register.js'
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
@@ -11,7 +32,25 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
+// Önce önbellek; yoksa ağ ve sonucu önbelleğe yaz. Ağ de yoksa ana sayfaya düş.
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  e.respondWith(
+    caches.match(req).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      }).catch(() => {
+        if (req.mode === 'navigate') return caches.match('./index.html');
+        return Response.error();
+      });
+    })
+  );
 });
