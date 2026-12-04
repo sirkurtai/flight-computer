@@ -22,7 +22,7 @@ h1{font-size:20px;margin:0 0 12px;font-weight:700;text-wrap:balance}
 .dial{width:min(calc(100vw - 16px),560px,50dvh)}
 .ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .over{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none}
-.map{position:absolute;left:11.33%;top:11.33%;width:77.33%;height:77.33%;z-index:2;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
+.map{position:absolute;left:12.67%;top:12.67%;width:74.67%;height:74.67%;z-index:2;border-radius:50%;overflow:hidden;background:#0d1218;box-shadow:0 0 0 1px #3a4450,inset 0 0 24px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
 .map canvas{display:block;width:100%;height:100%}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
 h2{font-size:15px;margin:0 0 10px;font-weight:650}
@@ -77,14 +77,14 @@ input:disabled,select:disabled{opacity:.45}
   <div class="dial" id="dial">
     <svg class="ring" viewBox="-50 -50 600 600" aria-hidden="true">
       <circle cx="250" cy="250" r="248" fill="#121820" stroke="#3a4450" stroke-width="2"/>
-      <circle cx="250" cy="250" r="232" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
+      <circle cx="250" cy="250" r="224" fill="none" stroke="#c9d2dc" stroke-width="1.5" opacity=".7"/>
       <g id="ticks"></g>
       <g id="labels" font-family="system-ui,sans-serif" fill="#e6edf3" text-anchor="middle" dominant-baseline="middle"></g>
     </svg>
     <div class="map" id="map">
       <canvas id="cv"></canvas>
     </div>
-    <svg class="over" viewBox="-50 -50 600 600" aria-hidden="true">
+    <svg class="over" width="100%" height="100%" viewBox="-50 -50 600 600" aria-hidden="true">
       <g id="marks" font-family="system-ui,sans-serif"></g>
     </svg>
   </div>
@@ -503,7 +503,7 @@ function drawDial(){
   labels.textContent='';
   for(let d=0; d<360; d+=30){
     const name={0:'N',90:'E',180:'S',270:'W'}[d];
-    const lp=polar(rel(d),241);
+    const lp=polar(rel(d),237);
     labels.appendChild(svgEl('text',{
       x:lp.x, y:lp.y, 'text-anchor':'middle', 'dominant-baseline':'middle',
       transform:'rotate('+rel(d)+' '+lp.x+' '+lp.y+')',
@@ -949,7 +949,7 @@ function syncCenterField(){
   const ticks=$('ticks'), labels=$('labels');
   for(let d=0; d<360; d+=2){
     const th=d*Math.PI/180, major=d%30===0, mid=d%10===0;
-    const r1=248, r2=major?224:(mid?236:242);
+    const r1=248, r2=major?244:(mid?236:242);
     const l=svgEl('line',{
       x1:250+r1*Math.sin(th), y1:250-r1*Math.cos(th),
       x2:250+r2*Math.sin(th), y2:250-r2*Math.cos(th),
@@ -957,7 +957,7 @@ function syncCenterField(){
     });
     ticks.appendChild(l);
     if(major){
-      const rr=241;
+      const rr=237;
       const name={0:'N',90:'E',180:'S',270:'W'}[d];
       const t=svgEl('text',{
         x:250+rr*Math.sin(th), y:250-rr*Math.cos(th),
