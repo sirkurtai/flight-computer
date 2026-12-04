@@ -1065,7 +1065,11 @@ function markAirport(code){
   $('airportStatus').textContent=a.code+' – '+a.name+' haritada işaretlendi.';
   $('airportSelect').value='';
 }
-$('airportSearch').addEventListener('input',renderAirportOptions);
+$('airportSearch').addEventListener('input',()=>{
+  renderAirportOptions();
+  const c=$('airportSearch').value.trim().toUpperCase();
+  if(/^[A-Z]{4}$/.test(c)&&airportRows.some(a=>a.code===c))markAirport(c);   // tam ICAO kodu yazılınca otomatik işaretle
+});
 $('airportSearch').addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
   e.preventDefault();
